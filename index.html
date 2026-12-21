@@ -12,12 +12,13 @@
 <title>منصور</title>
 <style>
 *{box-sizing:border-box;font-family:Tahoma,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#f3f5f7;padding-bottom:78px;color:#17212b}
+body{margin:0;background:#f3f5f7;padding-bottom:128px;color:#17212b}
 header{background:linear-gradient(135deg,#176b63,#124b50);color:#fff;padding:18px 14px;text-align:center;font-size:21px;font-weight:bold;box-shadow:0 2px 6px #0003}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #d1d5db;box-shadow:0 -2px 8px #0002}
-nav button{flex:1;padding:10px 2px;border:0;background:#fff;font-size:12px;color:#6b7280;display:flex;flex-direction:column;align-items:center;gap:3px}
-nav button span{font-size:20px}
-nav button.on{color:#0f766e;font-weight:bold;border-top:3px solid #0f766e}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;flex-direction:column;gap:2px;padding:5px 3px calc(5px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #d1d5db;box-shadow:0 -2px 8px #0002}
+nav .navrow{display:flex;gap:2px}
+nav button{flex:1 1 0;min-width:0;padding:6px 1px;border:0;border-radius:11px;background:transparent;font-size:11px;font-weight:600;color:#5b6675;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15;white-space:nowrap;overflow:hidden}
+nav button span{font-size:17px;line-height:1}
+nav button.on{background:#e7f4ef;color:#0f766e;font-weight:800}
 .page{display:none;padding:12px}
 .page.on{display:block}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
@@ -80,7 +81,17 @@ input,select{padding:14px;font-size:18px}
 .tx.pay{border-right-color:#16a34a}
 .tx-lines{margin-top:6px;padding-top:6px;border-top:1px dashed #d1d5db;font-size:14px;color:#374151}
 
-body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}nav button{flex:0 0 auto;min-width:72px;font-size:11px}
+.btn.wa{background:#128c7e}
+.debt-card{padding:12px 13px}
+.debt-name{font-size:17px}
+.debt-meta{font-size:13px;color:#596579;margin-top:7px;line-height:1.8}
+.debt-entry{font-size:12px;color:#94a3b8;margin-top:2px}
+.age{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:800;margin-right:6px}
+.age.new{background:#e8f3ed;color:#176b45}
+.age.mid{background:#fff7ed;color:#b45309}
+.age.old{background:#fee2e2;color:#b91c1c}
+.sum-row{display:flex;gap:9px;margin-top:10px}
+.sum-row .stat b{font-size:17px}
 .kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.kpi{background:#fff;border-radius:14px;padding:13px;box-shadow:0 1px 4px #0001;min-width:0}.kpi span{display:block;color:#64748b;font-size:12px}.kpi b{display:block;font-size:20px;margin-top:7px;overflow-wrap:anywhere;color:#123}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#e7f4ef;color:#176b63;font-size:12px}
 .alert-row{padding:10px;border-radius:10px;background:#fff7ed;margin:7px 0;border-right:4px solid #ea580c}.mini{font-size:12px;color:#64748b}.barline{display:flex;align-items:center;gap:8px;margin:8px 0}.barline span:first-child{width:95px;font-size:12px;overflow:hidden;text-overflow:ellipsis}.bar{height:10px;border-radius:20px;background:#0f766e;min-width:2px}
@@ -118,6 +129,17 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
     <button id="sellCustTx" class="btn small" style="display:none;background:#64748b;color:#fff;margin-bottom:8px" onclick="showCustomer(+sellCustomer.value)">عرض معاملات العميل</button>
     <button class="btn green" onclick="finishSale()">إتمام البيع</button>
   </div>
+  <div class="card" id="lastSaleCard" style="display:none;border:2px solid #128c7e">
+    <h3>تم البيع ✓</h3>
+    <div class="line"><span>رقم الفاتورة</span><b id="lsId"></b></div>
+    <div class="line"><span>العميل</span><b id="lsCust"></b></div>
+    <div class="line"><span>الإجمالي</span><b id="lsTotal"></b></div>
+    <button class="btn wa" onclick="sendSaleWhatsApp(lastSaleId)">📲 إرسال الفاتورة على واتساب</button>
+    <div class="btns">
+      <button class="btn small" onclick="printSale(lastSaleId)">طباعة</button>
+      <button class="btn small" style="background:#64748b;color:#fff" onclick="hideLastSale()">إغلاق</button>
+    </div>
+  </div>
 </div>
 
 <div id="stock" class="page">
@@ -152,6 +174,7 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
     <input id="cPhone" type="tel" placeholder="رقم التليفون">
     <button class="btn" onclick="addCustomer()">حفظ العميل</button>
   </div>
+  <button class="btn" style="background:#128c7e;margin:0 0 12px" onclick="openDebts('cust')">📋 مين عليه فلوس ومن إمتى</button>
   <input class="search" id="custSearch" placeholder="ابحث عن عميل" oninput="render()">
   <div id="custList"></div>
 </div>
@@ -196,9 +219,26 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
     <h3>أكتر الأصناف مبيعاً</h3>
     <div id="rpTop"></div>
   </div>
+  <div class="card">
+    <h3>مين عليه فلوس ومن إمتى</h3>
+    <p class="muted">كل عميل عليه رصيد، من الأكبر للأصغر، ومن إمتى وهو مدين.</p>
+    <button class="btn" style="background:#128c7e" onclick="openDebts('report')">عرض تقرير المديونيات</button>
+  </div>
 </div>
 
 <div id="history" class="page"><div class="card"><h3>سجل الفواتير</h3><input id="historySearch" placeholder="ابحث برقم الفاتورة أو اسم العميل" oninput="renderSalesHistory()"><div class="tabs"><button id="histAll" class="on" onclick="setHistoryFilter('all')">الكل</button><button id="histActive" onclick="setHistoryFilter('active')">سارية</button><button id="histCancelled" onclick="setHistoryFilter('cancelled')">ملغاة</button></div><div id="salesHistory"></div></div></div>
+<div id="debts" class="page">
+  <div class="card">
+    <div class="section-title"><h3>مين عليه فلوس</h3><button class="btn small" style="background:#64748b;color:#fff" onclick="closeDebts()">رجوع</button></div>
+    <div class="total" id="debtTotal">0 ج</div>
+    <div class="muted" style="text-align:center" id="debtSummary"></div>
+    <div class="sum-row">
+      <div class="stat"><span class="muted">عدد العملاء</span><b id="debtCount">0</b></div>
+      <div class="stat"><span class="muted">أقدم دين</span><b id="debtOldest">—</b></div>
+    </div>
+  </div>
+  <div id="debtList"></div>
+</div>
 <div id="more" class="page">
   <div class="card"><h3>إعدادات وأمان البرنامج</h3><p class="muted">رقم سري محلي لحماية العمليات الحساسة على هذا الجهاز.</p><input id="newPin" type="password" inputmode="numeric" maxlength="12" placeholder="رقم سري جديد (4 أرقام أو أكثر)"><button class="btn" onclick="setAdminPin()">حفظ / تغيير الرقم السري</button><button class="btn orange" onclick="removeAdminPin()">إلغاء الرقم السري</button><button class="btn" onclick="exportFullCSV()">تصدير ملخص البيانات CSV</button></div><div class="card" id="syncCard">
     <h3>المزامنة السحابية</h3>
@@ -243,7 +283,21 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
   </div>
 </div>
 
-<nav><button class="on" onclick="show('dashboard',this)"><span>🏠</span>الرئيسية</button><button onclick="show('sell',this)"><span>🛒</span>بيع</button><button onclick="show('stock',this)"><span>📦</span>المخزون</button><button onclick="show('cust',this)"><span>👥</span>العملاء</button><button onclick="show('supp',this)"><span>🚚</span>الموردين</button><button onclick="show('expenses',this)"><span>💸</span>المصروفات</button><button onclick="show('history',this)"><span>🧾</span>الفواتير</button><button onclick="show('report',this)"><span>📊</span>التقارير</button><button onclick="show('more',this)"><span>⚙️</span>المزيد</button></nav>
+<nav aria-label="التنقل بين الشاشات">
+<div class="navrow">
+<button class="on" data-page="dashboard" onclick="show('dashboard',this)"><span>🏠</span>الرئيسية</button>
+<button data-page="sell" onclick="show('sell',this)"><span>🛒</span>بيع</button>
+<button data-page="stock" onclick="show('stock',this)"><span>📦</span>المخزون</button>
+<button data-page="cust" onclick="show('cust',this)"><span>👥</span>العملاء</button>
+<button data-page="supp" onclick="show('supp',this)"><span>🚚</span>الموردين</button>
+</div>
+<div class="navrow">
+<button data-page="expenses" onclick="show('expenses',this)"><span>💸</span>المصروفات</button>
+<button data-page="history" onclick="show('history',this)"><span>🧾</span>الفواتير</button>
+<button data-page="report" onclick="show('report',this)"><span>📊</span>التقارير</button>
+<button data-page="more" onclick="show('more',this)"><span>⚙️</span>المزيد</button>
+</div>
+</nav>
 
 <script>
 const backupDB = {"items":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"cost":53,"qty":344,"min":50},{"id":1002,"name":"دبوس","unit":"قطعة","price":60,"cost":53,"qty":60,"min":10},{"id":1797854035431,"name":"كيس فيبر رول","barcode":"","unit":"قطعة","price":320,"cost":270,"qty":11,"min":3},{"id":1797855126915,"name":"مرتبة 11 سم برتقالي 40","barcode":"","unit":"قطعة","price":2000,"cost":1770,"qty":38,"min":0},{"id":1797855273156,"name":"مرتبة 10 سم برتقالي 40","barcode":"","unit":"قطعة","price":1800,"cost":1610,"qty":4,"min":0},{"id":1797855319420,"name":"مرتبة 8 سم برتقالي 40","barcode":"","unit":"قطعة","price":1400,"cost":1290,"qty":2,"min":0},{"id":1797855612218,"name":"مرتبة 8 سم رخامي 33","barcode":"","unit":"قطعة","price":1300,"cost":1135,"qty":1,"min":0},{"id":1797855636930,"name":"مرتبة 10 سم رخامي 33","barcode":"","unit":"قطعة","price":1600,"cost":1420,"qty":3,"min":0},{"id":1797855674705,"name":"مرتبة 10 سم بني 26","barcode":"","unit":"قطعة","price":1170,"cost":1060,"qty":11,"min":0},{"id":1797857727412,"name":"ميزان","barcode":"","unit":"كيلو","price":150,"cost":135,"qty":39,"min":0}],"sales":[{"id":1797814360881,"date":"2026-12-21T00:52:40.881Z","lines":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"qty":3}],"total":180,"type":"cash","customerId":null},{"id":1797854124997,"date":"2026-12-21T11:55:24.997Z","lines":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"qty":3},{"id":1797854035431,"name":"كيس فيبر رول","unit":"قطعة","price":320,"qty":1}],"total":500,"type":"cash","customerId":null},{"id":1797858159925,"date":"2026-12-21T13:02:39.925Z","lines":[{"id":1797857727412,"name":"ميزان","unit":"كيلو","price":150,"qty":4}],"total":600,"type":"credit","customerId":2001},{"id":1797858290787,"date":"2026-12-21T13:04:50.787Z","lines":[{"id":1797857727412,"name":"ميزان","unit":"كيلو","price":150,"qty":2}],"total":300,"type":"credit","customerId":2001}],"customers":[{"id":2001,"name":"أحمد الصباغ","phone":"","balance":30900,"log":[{"date":"2026-12-21T00:51:47.603Z","text":"تصفية","amount":30000},{"date":"2026-12-21T13:02:39.925Z","text":"فاتورة آجل","amount":600},{"date":"2026-12-21T13:04:50.787Z","text":"فاتورة آجل","amount":300}]},{"id":2002,"name":"أحمد عناني","phone":"","balance":19500,"log":[{"date":"2026-12-21T03:17:43.460Z","text":"دين يدوي","amount":19500}]},{"id":2003,"name":"فرغلي","phone":"","balance":7000,"log":[{"date":"2026-12-21T03:18:12.403Z","text":"دين يدوي","amount":7000}]},{"id":1797823029690,"name":"البلتاجي","phone":"","balance":30000,"log":[{"date":"2026-12-21T03:17:53.002Z","text":"دين يدوي","amount":30000}]},{"id":1797823122143,"name":"محمود عبد الاه","phone":"","balance":30000,"log":[{"date":"2026-12-21T03:18:53.043Z","text":"دين يدوي","amount":30000}]},{"id":1797823177649,"name":"ابو العيون","phone":"","balance":20000,"log":[{"date":"2026-12-21T03:19:47.453Z","text":"دين يدوي","amount":20000}]},{"id":1797823315519,"name":"معايا","phone":"","balance":175000,"log":[{"date":"2026-12-21T03:22:07.061Z","text":"دين يدوي","amount":175000}]},{"id":1797823373598,"name":"فوزي","phone":"","balance":3500,"log":[{"date":"2026-12-21T03:23:02.858Z","text":"دين يدوي","amount":3500}]},{"id":1797823392357,"name":"الأبيض","phone":"","balance":3000,"log":[{"date":"2026-12-21T03:23:19.589Z","text":"دين يدوي","amount":3000}]},{"id":1797823431204,"name":"سمير عوض","phone":"","balance":6000,"log":[{"date":"2026-12-21T03:24:00.578Z","text":"دين يدوي","amount":6000}]},{"id":1797851120243,"name":"محمود سنبادة","phone":"","balance":800,"log":[{"date":"2026-12-21T11:05:33.059Z","text":"دين يدوي","amount":800}]},{"id":1797851198001,"name":"الشيخ أحمد الصعيدي","phone":"","balance":2000,"log":[{"date":"2026-12-21T11:06:45.540Z","text":"دين يدوي","amount":2000}]},{"id":1797851212931,"name":"عزايم","phone":"","balance":20000,"log":[{"date":"2026-12-21T11:07:01.905Z","text":"دين يدوي","amount":20000}]},{"id":1797851291572,"name":"جلال التلباني","phone":"","balance":4800,"log":[{"date":"2026-12-21T11:08:23.612Z","text":"دين يدوي","amount":4000},{"date":"2026-12-21T12:01:51.963Z","text":"دين يدوي","amount":800}]},{"id":1797851371941,"name":"الشحات الجزار","phone":"","balance":2000,"log":[{"date":"2026-12-21T11:09:47.736Z","text":"دين يدوي","amount":2000}]},{"id":1797854224480,"name":"أبو هيما","phone":"","balance":6600,"log":[{"date":"2026-12-21T11:57:10.464Z","text":"دين يدوي","amount":6600}]},{"id":1797854256621,"name":"موسى أبو عريضة","phone":"","balance":2700,"log":[{"date":"2026-12-21T11:57:42.217Z","text":"دين يدوي","amount":2700}]},{"id":1797854271644,"name":"أحمد السنهوري","phone":"","balance":1500,"log":[{"date":"2026-12-21T11:57:57.231Z","text":"دين يدوي","amount":1500}]},{"id":1797854317257,"name":"المغازي","phone":"","balance":4000,"log":[{"date":"2026-12-21T11:58:43.052Z","text":"دين يدوي","amount":4000}]},{"id":1797854339563,"name":"رمضان زعقوق","phone":"","balance":3500,"log":[{"date":"2026-12-21T11:59:05.272Z","text":"دين يدوي","amount":3500}]},{"id":1797854367153,"name":"عينو","phone":"","balance":6500,"log":[{"date":"2026-12-21T11:59:32.190Z","text":"دين يدوي","amount":6500}]},{"id":1797854379290,"name":"علي جعفر","phone":"","balance":6000,"log":[{"date":"2026-12-21T11:59:44.682Z","text":"دين يدوي","amount":6000}]},{"id":1797854519595,"name":"علي أبو العيون","phone":"","balance":4000,"log":[{"date":"2026-12-21T12:02:05.242Z","text":"دين يدوي","amount":4000}]},{"id":1797854532061,"name":"علي الجراحي","phone":"","balance":2850,"log":[{"date":"2026-12-21T12:02:17.302Z","text":"دين يدوي","amount":2850}]},{"id":1797854558568,"name":"محمد محشكل","phone":"","balance":3600,"log":[{"date":"2026-12-21T12:02:43.993Z","text":"دين يدوي","amount":3600}]},{"id":1797854578860,"name":"محمد حبايب","phone":"","balance":1500,"log":[{"date":"2026-12-21T12:03:05.679Z","text":"دين يدوي","amount":1500}]},{"id":1797854694879,"name":"سامح","phone":"","balance":2700,"log":[{"date":"2026-12-21T12:05:00.510Z","text":"دين يدوي","amount":2700}]},{"id":1797854943924,"name":"محمد الصعيدي","phone":"","balance":1500,"log":[{"date":"2026-12-21T12:09:09.781Z","text":"دين يدوي","amount":1500}]}],"suppliers":[{"id":1797823217829,"name":"أحمد بدر","phone":"","balance":31000},{"id":1797823236756,"name":"محمد ناجي","phone":"","balance":30000},{"id":1797823284642,"name":"الحاج عادل","phone":"","balance":10000},{"id":1797854174057,"name":"حسني المتحدة","phone":"","balance":2700},{"id":1797854192758,"name":"محروس","phone":"","balance":68000},{"id":1797854895856,"name":"كشوفات","phone":"","balance":14000}]};
@@ -394,7 +448,7 @@ function finishSale(){
   cart.forEach(c=>{ const it=db.items.find(i=>i.id===c.id); if(it){ it.qty-=c.qty; logMovement(it.id, -c.qty, 'sale', saleId); } });
   db.sales.push({id:saleId,date:new Date().toISOString(),lines:cart.map(c=>({...c,cost:(db.items.find(i=>i.id===c.id)?.cost)||0})),total,type:credit?'credit':'cash',customerId:credit?+sellCustomer.value:null,cancelled:false});
   if(credit){ const cu=db.customers.find(x=>x.id==sellCustomer.value); if(cu){ cu.balance=(cu.balance||0)+total; cu.log=cu.log||[]; cu.log.push({date:new Date().toISOString(),text:'فاتورة آجل',amount:total,saleId}); } }
-  cart=[]; save(); render(); alert('تم البيع');
+  cart=[]; save(); render(); showLastSale(saleId);
 }
 function addCustomer(){
   const name=cName.value.trim();
@@ -621,7 +675,7 @@ function renderSalesHistory(){
  const q=(historySearch.value||'').trim().toLowerCase();let rows=db.sales.slice().sort((a,b)=>b.id-a.id);
  rows=rows.filter(s=>historyFilter==='all'||(historyFilter==='cancelled'?s.cancelled:!s.cancelled));
  rows=rows.filter(s=>String(s.id).includes(q)||String(db.customers.find(c=>c.id==s.customerId)?.name||'').toLowerCase().includes(q));
- salesHistory.innerHTML=rows.length?rows.map(s=>{const cu=db.customers.find(c=>c.id==s.customerId);return `<div class="card"><div class="row"><b>فاتورة #${s.id}</b><b class="${s.cancelled?'low':'ok'}">${s.cancelled?'ملغاة':money(s.total)}</b></div><div class="mini">${new Date(s.date).toLocaleString('ar-EG')} · ${cu?'العميل: '+escapeHTML(cu.name):(s.type==='cash'?'نقدي':'آجل')}</div><div class="mini">${(s.lines||[]).map(l=>escapeHTML(l.name)+' × '+fmt(l.qty)).join('، ')}</div><div class="btns"><button class="btn small" onclick="printSale(${s.id})">طباعة</button>${!s.cancelled?`<button class="btn small red" onclick="cancelSale(${s.id})">إلغاء الفاتورة</button>`:''}</div></div>`;}).join(''):'<div class="empty">لا توجد فواتير مطابقة</div>';
+ salesHistory.innerHTML=rows.length?rows.map(s=>{const cu=db.customers.find(c=>c.id==s.customerId);return `<div class="card"><div class="row"><b>فاتورة #${s.id}</b><b class="${s.cancelled?'low':'ok'}">${s.cancelled?'ملغاة':money(s.total)}</b></div><div class="mini">${new Date(s.date).toLocaleString('ar-EG')} · ${cu?'العميل: '+escapeHTML(cu.name):(s.type==='cash'?'نقدي':'آجل')}</div><div class="mini">${(s.lines||[]).map(l=>escapeHTML(l.name)+' × '+fmt(l.qty)).join('، ')}</div><div class="btns">${!s.cancelled?`<button class="btn small wa" onclick="sendSaleWhatsApp(${s.id})">واتساب</button>`:''}<button class="btn small" onclick="printSale(${s.id})">طباعة</button>${!s.cancelled?`<button class="btn small red" onclick="cancelSale(${s.id})">إلغاء الفاتورة</button>`:''}</div></div>`;}).join(''):'<div class="empty">لا توجد فواتير مطابقة</div>';
 }
 function printSale(id){
  const s=db.sales.find(x=>x.id===id);if(!s)return;const cu=db.customers.find(c=>c.id==s.customerId),w=window.open('','_blank','width=700,height=800');
@@ -677,6 +731,146 @@ function show(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.
 document.addEventListener('DOMContentLoaded',()=>{exDate.value=dayKey();document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));dashboard.classList.add('on');document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===0));render();});
 </script>
 
+<script>
+/* ============ إرسال الفاتورة على واتساب ============ */
+const WA_SHOP = 'منصور';
+let lastSaleId = null;
+
+// بتحوّل رقم الموبايل لصيغة دولية يفهمها واتساب (01098297870 -> 201098297870)
+function normPhoneWA(raw){
+  let d = String(raw || '').replace(/[^\d]/g, '');
+  if (!d) return '';
+  if (d.indexOf('00') === 0) d = d.slice(2);
+  if (d.charAt(0) === '0') d = '20' + d.slice(1);
+  else if (d.length === 10 && d.charAt(0) === '1') d = '20' + d;
+  return d;
+}
+function dateDMY(iso){
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
+}
+function saleWhatsAppText(sale){
+  const cu = db.customers.find(c => c.id == sale.customerId);
+  const out = ['فاتورة ' + WA_SHOP];
+  out.push('رقم: ' + sale.id);
+  out.push('التاريخ: ' + dateDMY(sale.date));
+  if (cu) out.push('العميل: ' + cu.name);
+  out.push('');
+  (sale.lines || []).forEach(l => {
+    const qty = fmt(Number(l.qty) || 0) + (l.unit ? ' ' + l.unit : '');
+    out.push('• ' + l.name + ' × ' + qty + ' = ' + fmt((Number(l.price) || 0) * (Number(l.qty) || 0)) + ' ج');
+  });
+  out.push('');
+  out.push('الإجمالي: ' + fmt(Number(sale.total) || 0) + ' ج');
+  out.push('شكراً لتعاملكم معنا');
+  return out.join('\n');
+}
+function openWA(url){
+  const w = window.open(url, '_blank');
+  if (!w) location.href = url;
+}
+// بيفتح واتساب والرسالة جاهزة. لو العميل مالوش رقم، واتساب بيسأل تتبعت لمين.
+function sendSaleWhatsApp(id){
+  const sale = db.sales.find(s => s.id == id);
+  if (!sale) return alert('الفاتورة مش موجودة');
+  const cu = db.customers.find(c => c.id == sale.customerId);
+  const phone = normPhoneWA(cu && cu.phone);
+  openWA('https://wa.me/' + phone + '?text=' + encodeURIComponent(saleWhatsAppText(sale)));
+}
+function showLastSale(id){
+  lastSaleId = id;
+  const sale = db.sales.find(s => s.id == id); if (!sale) return;
+  const card = document.getElementById('lastSaleCard'); if (!card) return;
+  const cu = db.customers.find(c => c.id == sale.customerId);
+  document.getElementById('lsId').textContent = '#' + sale.id;
+  document.getElementById('lsCust').textContent = cu ? cu.name : 'نقدي';
+  document.getElementById('lsTotal').textContent = money(sale.total);
+  card.style.display = 'block';
+  try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { card.scrollIntoView(); }
+}
+function hideLastSale(){ const c = document.getElementById('lastSaleCard'); if (c) c.style.display = 'none'; }
+
+/* ============ مين عليه فلوس ومن إمتى ============ */
+let debtsFrom = 'report';
+// أقدم حركة مدينة لسه ما اتغطتش بالسداد (السداد بيتخصم من أقدم دين الأول)
+function oldestUnpaidEntry(cu){
+  const log = (cu.log || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+  let paid = 0;
+  log.forEach(e => { const a = Number(e.amount) || 0; if (a < 0) paid += -a; });
+  for (let i = 0; i < log.length; i++) {
+    const a = Number(log[i].amount) || 0;
+    if (a <= 0) continue;
+    if (paid >= a) { paid -= a; continue; }
+    return log[i];
+  }
+  return null;
+}
+function daysSince(iso){
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return null;
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+function daysLabel(n){
+  if (n === null || n === undefined) return '';
+  if (n === 0) return 'النهاردة';
+  if (n === 1) return 'من يوم';
+  if (n === 2) return 'من يومين';
+  if (n <= 10) return 'من ' + n + ' أيام';
+  return 'من ' + n + ' يوم';
+}
+function ageClass(n){
+  if (n === null || n === undefined) return 'new';
+  if (n > 30) return 'old';
+  if (n > 7) return 'mid';
+  return 'new';
+}
+function debtRows(){
+  return db.customers.map(c => {
+    const bal = Number(c.balance) || 0;
+    const e = oldestUnpaidEntry(c);
+    return { id: c.id, name: c.name, phone: c.phone || '', bal: bal, date: e ? e.date : null, text: e ? e.text : '', days: e ? daysSince(e.date) : null };
+  }).filter(r => r.bal > 0).sort((a, b) => b.bal - a.bal);
+}
+function renderDebts(){
+  const list = document.getElementById('debtList'); if (!list) return;
+  const rows = debtRows();
+  const total = rows.reduce((a, r) => a + r.bal, 0);
+  const dated = rows.filter(r => r.days !== null);
+  const oldest = dated.length ? dated.reduce((a, b) => (b.days > a.days ? b : a)) : null;
+  document.getElementById('debtTotal').textContent = money(total);
+  document.getElementById('debtCount').textContent = rows.length;
+  document.getElementById('debtOldest').textContent = oldest ? daysLabel(oldest.days).replace('من ', '') : '—';
+  document.getElementById('debtSummary').textContent = oldest ? ('أقدم مديونية: ' + oldest.name + ' — ' + daysLabel(oldest.days)) : '';
+  list.innerHTML = rows.length ? rows.map(r => {
+    const chip = r.days === null ? '' : '<span class="age ' + ageClass(r.days) + '">' + daysLabel(r.days) + '</span>';
+    const meta = r.date ? ('أقدم دين غير مسدد: ' + dateDMY(r.date) + ' ' + chip) : 'مفيش حركة مسجلة في السجل';
+    const entry = r.text ? '<div class="debt-entry">أول حركة: ' + escapeHTML(r.text) + '</div>' : '';
+    return '<div class="card debt-card"><div class="row"><b class="cname debt-name" onclick="showCustomer(' + r.id + ')">' + escapeHTML(r.name) + '</b><span class="customer-balance">' + fmt(r.bal) + ' ج</span></div>'
+      + '<div class="debt-meta">' + meta + entry + '</div>'
+      + '<div class="btns"><button class="btn small" onclick="showCustomer(' + r.id + ')">كشف الحساب</button></div></div>';
+  }).join('') : '<div class="empty">مفيش حد عليه فلوس</div>';
+}
+function openDebts(from){
+  debtsFrom = from || 'report';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  document.getElementById('debts').classList.add('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  const nb = document.querySelector('nav button[data-page="' + debtsFrom + '"]');
+  if (nb) nb.classList.add('on');
+  renderDebts();
+  window.scrollTo(0, 0);
+}
+function closeDebts(){ show(debtsFrom, document.querySelector('nav button[data-page="' + debtsFrom + '"]')); }
+
+// التقرير بيتحدث مع أي تغيير في البيانات
+(function () {
+  const prevRender = render;
+  render = function () { prevRender(); try { renderDebts(); } catch (e) {} };
+})();
+
+</script>
 <script src="./sync.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
