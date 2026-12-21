@@ -118,19 +118,19 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .sum-row{display:flex;gap:10px;margin-top:12px}
 .sum-row .stat b{font-size:17px}
 .kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.kpi{background:var(--card2);border:1px solid var(--line2);border-radius:var(--r2);padding:12px 13px 13px;min-width:0;text-align:center}
+.kpi{background:var(--card2);border:1px solid var(--line2);border-radius:var(--r2);padding:12px 9px 13px;min-width:0;text-align:center}
 .kpi span{display:flex;align-items:center;justify-content:center;min-height:2.6em;color:var(--muted);font-size:12px;font-weight:600;line-height:1.3;text-align:center}
-.kpi b{display:block;font-size:20px;margin-top:8px;font-weight:800;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi b{display:block;font-size:clamp(22px,8vw,32px);margin-top:7px;font-weight:800;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.25}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .section-title h3{margin:0}
 .pill{display:inline-block;padding:4px 10px;border-radius:var(--pill);background:var(--g100);color:var(--g800);font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* ===== المخزون ===== */
-.stock-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stock-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stock-stats .stat{padding:11px 6px}
 .stock-stats .stat span{min-height:3.2em}
 .stock-stats .muted{font-size:11px;color:var(--ink2);font-weight:700}
-.stock-stats .stat b{font-size:16px;color:var(--ink);overflow-wrap:anywhere}
+.stock-stats .stat b{font-size:20px;color:var(--ink);overflow-wrap:anywhere}
 .stock-item-details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stock-item-details div{background:var(--card2);border-radius:var(--r2);padding:10px}
 .stock-item-details span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:5px;font-weight:600}
@@ -250,7 +250,6 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
   <div class="stats stock-stats">
     <div class="stat"><span class="muted">إجمالي الكميات</span><b id="stockQtyTotal">0</b></div>
     <div class="stat"><span class="muted">قيمة المخزون بالشراء</span><b id="stockCostTotal">0 ج</b></div>
-    <div class="stat"><span class="muted">قيمته بسعر البيع</span><b id="stockSaleTotal">0 ج</b></div>
   </div>
   <div class="card" style="margin-top:12px">
     <h3>إضافة صنف جديد</h3>
@@ -710,10 +709,8 @@ function render(){
   if(document.getElementById('productPicker')?.classList.contains('on')) renderProductPicker();
   const totalQty=db.items.reduce((a,i)=>a+(Number(i.qty)||0),0);
   const totalCost=db.items.reduce((a,i)=>a+(Number(i.cost)||0)*(Number(i.qty)||0),0);
-  const totalSale=db.items.reduce((a,i)=>a+(Number(i.price)||0)*(Number(i.qty)||0),0);
   stockQtyTotal.textContent=fmt(totalQty);
   stockCostTotal.textContent=fmt(totalCost)+' ج';
-  stockSaleTotal.textContent=fmt(totalSale)+' ج';
   const q=itemSearch.value.trim();
   const items=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())||(i.barcode||'').toLowerCase().includes(q.toLowerCase()));
   itemList.innerHTML=items.length ? items.map(i=>`<div class="card"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="muted">${i.barcode?'الباركود: '+i.barcode:'بدون باركود'}</div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر البيع</span><strong>${fmt(i.price*i.qty)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="subStock(${i.id})">− كمية</button><button class="btn red" onclick="delItem(${i.id})">حذف</button></div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
