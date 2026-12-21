@@ -655,7 +655,7 @@ function renderReport(){
  const top=Object.entries(qtyMap).sort((a,b)=>b[1]-a[1]).slice(0,5);rpTop.innerHTML=top.length?top.map(t=>'<div class="line"><span>'+escapeHTML(t[0])+'</span><b>'+fmt(t[1])+'</b></div>').join(''):'<div class="empty">مفيش مبيعات في الفترة دي</div>';
 }
 const originalRender=render;
-function render(){originalRender();renderDashboard();renderExpenses();renderSalesHistory();}
+render=function(){originalRender();renderDashboard();renderExpenses();renderSalesHistory();};
 function show(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('on'));if(btn)btn.classList.add('on');window.scrollTo(0,0);render();}
 document.addEventListener('DOMContentLoaded',()=>{exDate.value=dayKey();document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));dashboard.classList.add('on');document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===0));render();});
 </script>
