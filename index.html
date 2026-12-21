@@ -133,6 +133,7 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .stock-stats .stat b{font-size:20px;color:var(--ink);overflow-wrap:anywhere}
 .stock-item-details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .stock-item-details div{background:var(--card2);border-radius:var(--r2);padding:10px}
+.stock-item-details>div:last-child{grid-column:1/-1}
 .stock-item-details span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:5px;font-weight:600}
 .stock-item-details strong{display:block;color:var(--ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
 
@@ -219,10 +220,9 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 <div id="sell" class="page">
   <div class="card">
     <h3>إضافة صنف للفاتورة</h3>
-    <input id="sellBarcode" placeholder="امسح الباركود أو اكتب كود الصنف ثم Enter" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();addByBarcode()}" />
     <button class="btn" onclick="toggleProductPicker()">＋ إضافة منتج</button>
     <div id="productPicker" class="product-picker">
-      <input class="search" id="sellSearch" placeholder="ابحث باسم الصنف أو الباركود..." oninput="renderProductPicker()">
+      <input class="search" id="sellSearch" placeholder="ابحث باسم الصنف..." oninput="renderProductPicker()">
       <div id="productChoices"></div>
       <button class="btn green" onclick="addSelectedProducts()">إضافة المحدد للفاتورة</button>
       <button class="btn small" style="background:var(--slate);color:#fff;margin-top:10px" onclick="toggleProductPicker(false)">إغلاق</button>
@@ -271,7 +271,6 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
   <div class="card" style="margin-top:12px">
     <h3>إضافة صنف جديد</h3>
     <input id="iName" placeholder="اسم الصنف">
-    <input id="iBarcode" placeholder="كود / باركود الصنف (اختياري)">
     <select id="iUnit"><option>متر</option><option>قطعة</option><option>كيلو</option></select>
     <input id="iPrice" type="number" step="0.01" placeholder="سعر البيع">
     <input id="iCost" type="number" step="0.01" placeholder="سعر الشراء">
@@ -279,7 +278,7 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <input id="iMin" type="text" inputmode="decimal" placeholder="حد التنبيه">
     <button class="btn" onclick="addItem()">حفظ الصنف</button>
   </div>
-  <input class="search" id="itemSearch" placeholder="ابحث بالاسم أو الباركود" oninput="render()">
+  <input class="search" id="itemSearch" placeholder="ابحث بالاسم" oninput="render()">
   <div id="itemList"></div>
 </div>
 
@@ -485,10 +484,10 @@ function addItem(){
   const name=iName.value.trim();
   if(!name) return alert('اكتب اسم الصنف');
   if(!requireAdmin()) return;
-  const barcode=iBarcode.value.trim();
-  if(barcode && db.items.some(x=>(x.barcode||'')===barcode)) return alert('كود الباركود مستخدم لصنف آخر');
+  const barcode='';
+
   db.items.push({id:Date.now(),name,barcode,unit:iUnit.value,price:+iPrice.value||0,cost:+iCost.value||0,qty:round2(parseQty(iQty.value)),min:round2(parseQty(iMin.value))});
-  save(); iName.value=iBarcode.value=iPrice.value=iCost.value=iQty.value=iMin.value=''; render();
+  save(); iName.value=iPrice.value=iCost.value=iQty.value=iMin.value=''; render();
 }
 function delItem(id){
   if(!requireAdmin()) return;
@@ -534,10 +533,10 @@ function normalizeQtyInput(el,id){
 }
 function renderProductPicker(){
   const q=(document.getElementById('sellSearch')?.value||'').trim();
-  const list=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())||(i.barcode||'').toLowerCase().includes(q.toLowerCase()));
+  const list=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
   document.getElementById('productChoices').innerHTML=list.length?list.map(i=>`
     <div class="product-choice">
-      <div><b>${i.name}</b><div class="muted">${i.barcode?`باركود: ${i.barcode} · `:''}${fmt(i.price)} ج · المتاح ${fmt(i.qty)} ${i.unit}</div></div>
+      <div><b>${i.name}</b><div class="muted">${fmt(i.price)} ج · المتاح ${fmt(i.qty)} ${i.unit}</div></div>
       <div class="qty-controls">
         <button class="minus" onclick="changeSelectedQty(${i.id},-1)">−</button>
         <input class="qty-input" type="text" inputmode="decimal" value="${fmt(selectedProducts[i.id]||0)}" oninput="setSelectedQty(${i.id},this.value)" onblur="normalizeQtyInput(this,${i.id})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" aria-label="الكمية" />
@@ -786,8 +785,8 @@ function render(){
   stockQtyTotal.textContent=fmt(totalQty);
   stockCostTotal.textContent=fmt(totalCost)+' ج';
   const q=itemSearch.value.trim();
-  const items=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase())||(i.barcode||'').toLowerCase().includes(q.toLowerCase()));
-  itemList.innerHTML=items.length ? items.map(i=>`<div class="card"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="muted">${i.barcode?'الباركود: '+i.barcode:'بدون باركود'}</div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر البيع</span><strong>${fmt(i.price*i.qty)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="subStock(${i.id})">− كمية</button><button class="btn red" onclick="delItem(${i.id})">حذف</button></div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
+  const items=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
+  itemList.innerHTML=items.length ? items.map(i=>`<div class="card"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="subStock(${i.id})">− كمية</button><button class="btn red" onclick="delItem(${i.id})">حذف</button></div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
   sellCustomer.innerHTML=db.customers.map(c=>`<option value="${c.id}">${c.name} (عليه ${fmt(c.balance)})</option>`).join('');
   const cq=custSearch.value.trim();
   const custs=db.customers.filter(c=>c.name.includes(cq)||(c.phone||'').includes(cq));

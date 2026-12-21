@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mansour-pos-v7';
+const CACHE_NAME = 'mansour-pos-v8';
 const APP_SHELL = ['./', './index.html', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   // خط الواجهة: بيتحفظ مع التطبيق عشان يفضل شكله ثابت من غير إنترنت
   './cairo-arabic.woff2', './cairo-latin.woff2'];
