@@ -200,7 +200,23 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
 
 <div id="history" class="page"><div class="card"><h3>سجل الفواتير</h3><input id="historySearch" placeholder="ابحث برقم الفاتورة أو اسم العميل" oninput="renderSalesHistory()"><div class="tabs"><button id="histAll" class="on" onclick="setHistoryFilter('all')">الكل</button><button id="histActive" onclick="setHistoryFilter('active')">سارية</button><button id="histCancelled" onclick="setHistoryFilter('cancelled')">ملغاة</button></div><div id="salesHistory"></div></div></div>
 <div id="more" class="page">
-  <div class="card"><h3>إعدادات وأمان البرنامج</h3><p class="muted">رقم سري محلي لحماية العمليات الحساسة على هذا الجهاز.</p><input id="newPin" type="password" inputmode="numeric" maxlength="12" placeholder="رقم سري جديد (4 أرقام أو أكثر)"><button class="btn" onclick="setAdminPin()">حفظ / تغيير الرقم السري</button><button class="btn orange" onclick="removeAdminPin()">إلغاء الرقم السري</button><button class="btn" onclick="exportFullCSV()">تصدير ملخص البيانات CSV</button></div><div class="card">
+  <div class="card"><h3>إعدادات وأمان البرنامج</h3><p class="muted">رقم سري محلي لحماية العمليات الحساسة على هذا الجهاز.</p><input id="newPin" type="password" inputmode="numeric" maxlength="12" placeholder="رقم سري جديد (4 أرقام أو أكثر)"><button class="btn" onclick="setAdminPin()">حفظ / تغيير الرقم السري</button><button class="btn orange" onclick="removeAdminPin()">إلغاء الرقم السري</button><button class="btn" onclick="exportFullCSV()">تصدير ملخص البيانات CSV</button></div><div class="card" id="syncCard">
+    <h3>المزامنة السحابية</h3>
+    <p class="muted" id="syncStatus">جارٍ التحميل…</p>
+    <div id="syncSignIn">
+      <input id="syncPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="رقم الموبايل (مثال: 01098297870)">
+      <input id="syncCode" type="password" autocomplete="new-password" placeholder="الكود السري (8 حروف أو أرقام على الأقل)">
+      <button class="btn" onclick="MansourSync.signIn()">تفعيل المزامنة على هذا الجهاز</button>
+      <p class="muted">اختار انت الكود السري واحفظه في مكان آمن. نفس الرقم ونفس الكود على أي موبايل تاني بيفتحوا نفس بيانات المحل.</p>
+    </div>
+    <div id="syncSignedIn" style="display:none">
+      <div class="line"><span>الحساب</span><b id="syncPhoneLabel"></b></div>
+      <div class="line"><span>آخر مزامنة</span><b id="syncLast"></b></div>
+      <button class="btn" onclick="MansourSync.syncNow()">مزامنة الآن</button>
+      <button class="btn orange" onclick="MansourSync.signOut()">إيقاف المزامنة على هذا الجهاز</button>
+    </div>
+  </div>
+  <div class="card">
     <h3>مبيعات اليوم</h3>
     <div class="total" id="todayTotal">0</div>
   </div>
@@ -232,31 +248,23 @@ body{padding-bottom:90px}nav{overflow-x:auto;justify-content:flex-start;scrollba
 <script>
 const backupDB = {"items":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"cost":53,"qty":344,"min":50},{"id":1002,"name":"دبوس","unit":"قطعة","price":60,"cost":53,"qty":60,"min":10},{"id":1797854035431,"name":"كيس فيبر رول","barcode":"","unit":"قطعة","price":320,"cost":270,"qty":11,"min":3},{"id":1797855126915,"name":"مرتبة 11 سم برتقالي 40","barcode":"","unit":"قطعة","price":2000,"cost":1770,"qty":38,"min":0},{"id":1797855273156,"name":"مرتبة 10 سم برتقالي 40","barcode":"","unit":"قطعة","price":1800,"cost":1610,"qty":4,"min":0},{"id":1797855319420,"name":"مرتبة 8 سم برتقالي 40","barcode":"","unit":"قطعة","price":1400,"cost":1290,"qty":2,"min":0},{"id":1797855612218,"name":"مرتبة 8 سم رخامي 33","barcode":"","unit":"قطعة","price":1300,"cost":1135,"qty":1,"min":0},{"id":1797855636930,"name":"مرتبة 10 سم رخامي 33","barcode":"","unit":"قطعة","price":1600,"cost":1420,"qty":3,"min":0},{"id":1797855674705,"name":"مرتبة 10 سم بني 26","barcode":"","unit":"قطعة","price":1170,"cost":1060,"qty":11,"min":0},{"id":1797857727412,"name":"ميزان","barcode":"","unit":"كيلو","price":150,"cost":135,"qty":39,"min":0}],"sales":[{"id":1797814360881,"date":"2026-12-21T00:52:40.881Z","lines":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"qty":3}],"total":180,"type":"cash","customerId":null},{"id":1797854124997,"date":"2026-12-21T11:55:24.997Z","lines":[{"id":1001,"name":"كيس فايبر سوفت","unit":"قطعة","price":60,"qty":3},{"id":1797854035431,"name":"كيس فيبر رول","unit":"قطعة","price":320,"qty":1}],"total":500,"type":"cash","customerId":null},{"id":1797858159925,"date":"2026-12-21T13:02:39.925Z","lines":[{"id":1797857727412,"name":"ميزان","unit":"كيلو","price":150,"qty":4}],"total":600,"type":"credit","customerId":2001},{"id":1797858290787,"date":"2026-12-21T13:04:50.787Z","lines":[{"id":1797857727412,"name":"ميزان","unit":"كيلو","price":150,"qty":2}],"total":300,"type":"credit","customerId":2001}],"customers":[{"id":2001,"name":"أحمد الصباغ","phone":"","balance":30900,"log":[{"date":"2026-12-21T00:51:47.603Z","text":"تصفية","amount":30000},{"date":"2026-12-21T13:02:39.925Z","text":"فاتورة آجل","amount":600},{"date":"2026-12-21T13:04:50.787Z","text":"فاتورة آجل","amount":300}]},{"id":2002,"name":"أحمد عناني","phone":"","balance":19500,"log":[{"date":"2026-12-21T03:17:43.460Z","text":"دين يدوي","amount":19500}]},{"id":2003,"name":"فرغلي","phone":"","balance":7000,"log":[{"date":"2026-12-21T03:18:12.403Z","text":"دين يدوي","amount":7000}]},{"id":1797823029690,"name":"البلتاجي","phone":"","balance":30000,"log":[{"date":"2026-12-21T03:17:53.002Z","text":"دين يدوي","amount":30000}]},{"id":1797823122143,"name":"محمود عبد الاه","phone":"","balance":30000,"log":[{"date":"2026-12-21T03:18:53.043Z","text":"دين يدوي","amount":30000}]},{"id":1797823177649,"name":"ابو العيون","phone":"","balance":20000,"log":[{"date":"2026-12-21T03:19:47.453Z","text":"دين يدوي","amount":20000}]},{"id":1797823315519,"name":"معايا","phone":"","balance":175000,"log":[{"date":"2026-12-21T03:22:07.061Z","text":"دين يدوي","amount":175000}]},{"id":1797823373598,"name":"فوزي","phone":"","balance":3500,"log":[{"date":"2026-12-21T03:23:02.858Z","text":"دين يدوي","amount":3500}]},{"id":1797823392357,"name":"الأبيض","phone":"","balance":3000,"log":[{"date":"2026-12-21T03:23:19.589Z","text":"دين يدوي","amount":3000}]},{"id":1797823431204,"name":"سمير عوض","phone":"","balance":6000,"log":[{"date":"2026-12-21T03:24:00.578Z","text":"دين يدوي","amount":6000}]},{"id":1797851120243,"name":"محمود سنبادة","phone":"","balance":800,"log":[{"date":"2026-12-21T11:05:33.059Z","text":"دين يدوي","amount":800}]},{"id":1797851198001,"name":"الشيخ أحمد الصعيدي","phone":"","balance":2000,"log":[{"date":"2026-12-21T11:06:45.540Z","text":"دين يدوي","amount":2000}]},{"id":1797851212931,"name":"عزايم","phone":"","balance":20000,"log":[{"date":"2026-12-21T11:07:01.905Z","text":"دين يدوي","amount":20000}]},{"id":1797851291572,"name":"جلال التلباني","phone":"","balance":4800,"log":[{"date":"2026-12-21T11:08:23.612Z","text":"دين يدوي","amount":4000},{"date":"2026-12-21T12:01:51.963Z","text":"دين يدوي","amount":800}]},{"id":1797851371941,"name":"الشحات الجزار","phone":"","balance":2000,"log":[{"date":"2026-12-21T11:09:47.736Z","text":"دين يدوي","amount":2000}]},{"id":1797854224480,"name":"أبو هيما","phone":"","balance":6600,"log":[{"date":"2026-12-21T11:57:10.464Z","text":"دين يدوي","amount":6600}]},{"id":1797854256621,"name":"موسى أبو عريضة","phone":"","balance":2700,"log":[{"date":"2026-12-21T11:57:42.217Z","text":"دين يدوي","amount":2700}]},{"id":1797854271644,"name":"أحمد السنهوري","phone":"","balance":1500,"log":[{"date":"2026-12-21T11:57:57.231Z","text":"دين يدوي","amount":1500}]},{"id":1797854317257,"name":"المغازي","phone":"","balance":4000,"log":[{"date":"2026-12-21T11:58:43.052Z","text":"دين يدوي","amount":4000}]},{"id":1797854339563,"name":"رمضان زعقوق","phone":"","balance":3500,"log":[{"date":"2026-12-21T11:59:05.272Z","text":"دين يدوي","amount":3500}]},{"id":1797854367153,"name":"عينو","phone":"","balance":6500,"log":[{"date":"2026-12-21T11:59:32.190Z","text":"دين يدوي","amount":6500}]},{"id":1797854379290,"name":"علي جعفر","phone":"","balance":6000,"log":[{"date":"2026-12-21T11:59:44.682Z","text":"دين يدوي","amount":6000}]},{"id":1797854519595,"name":"علي أبو العيون","phone":"","balance":4000,"log":[{"date":"2026-12-21T12:02:05.242Z","text":"دين يدوي","amount":4000}]},{"id":1797854532061,"name":"علي الجراحي","phone":"","balance":2850,"log":[{"date":"2026-12-21T12:02:17.302Z","text":"دين يدوي","amount":2850}]},{"id":1797854558568,"name":"محمد محشكل","phone":"","balance":3600,"log":[{"date":"2026-12-21T12:02:43.993Z","text":"دين يدوي","amount":3600}]},{"id":1797854578860,"name":"محمد حبايب","phone":"","balance":1500,"log":[{"date":"2026-12-21T12:03:05.679Z","text":"دين يدوي","amount":1500}]},{"id":1797854694879,"name":"سامح","phone":"","balance":2700,"log":[{"date":"2026-12-21T12:05:00.510Z","text":"دين يدوي","amount":2700}]},{"id":1797854943924,"name":"محمد الصعيدي","phone":"","balance":1500,"log":[{"date":"2026-12-21T12:09:09.781Z","text":"دين يدوي","amount":1500}]}],"suppliers":[{"id":1797823217829,"name":"أحمد بدر","phone":"","balance":31000},{"id":1797823236756,"name":"محمد ناجي","phone":"","balance":30000},{"id":1797823284642,"name":"الحاج عادل","phone":"","balance":10000},{"id":1797854174057,"name":"حسني المتحدة","phone":"","balance":2700},{"id":1797854192758,"name":"محروس","phone":"","balance":68000},{"id":1797854895856,"name":"كشوفات","phone":"","balance":14000}]};
 const savedText = localStorage.getItem('upholstery');
+// بتتسجل مرة واحدة: بتفرق بين جهاز جديد وجهاز فيه بيانات (بتستخدمها المزامنة)
+try { localStorage.setItem('mansour_fresh_install', savedText ? '0' : '1'); } catch (e) {}
 let db;
 if (savedText) {
   try {
     const savedDB = JSON.parse(savedText);
-    db = { ...backupDB, ...savedDB };
-    // Merge backup records missing locally; local versions win for matching IDs.
-    for (const key of ['items','sales','customers','suppliers']) {
-      const localRows = Array.isArray(savedDB[key]) ? savedDB[key] : [];
-      const backupRows = Array.isArray(backupDB[key]) ? backupDB[key] : [];
-      const localIds = new Set(localRows.map(x => String(x.id)));
-      db[key] = [...localRows, ...backupRows.filter(x => !localIds.has(String(x.id)))];
-    }
-    // Combine customer logs, but never add customer balances together.
-    const backupCustomers = new Map(backupDB.customers.map(x => [String(x.id), x]));
-    db.customers = db.customers.map(c => {
-      const b = backupCustomers.get(String(c.id));
-      if (!b) return c;
-      const logs = [...(Array.isArray(c.log) ? c.log : [])];
-      const seen = new Set(logs.map(x => JSON.stringify(x)));
-      for (const entry of (Array.isArray(b.log) ? b.log : [])) {
-        const k = JSON.stringify(entry);
-        if (!seen.has(k)) { logs.push(entry); seen.add(k); }
-      }
-      return { ...c, log: logs };
-    });
+    // بيانات الجهاز هي الأصل. القائمة المدمجة جوه البرنامج بتستخدم كبداية أول مرة بس،
+    // عشان الأصناف المحذوفة ما ترجعش تاني مع كل فتح للبرنامج.
+    db = {
+      ...savedDB,
+      items: Array.isArray(savedDB.items) ? savedDB.items : backupDB.items,
+      sales: Array.isArray(savedDB.sales) ? savedDB.sales : [],
+      customers: Array.isArray(savedDB.customers) ? savedDB.customers : [],
+      suppliers: Array.isArray(savedDB.suppliers) ? savedDB.suppliers : [],
+      expenses: Array.isArray(savedDB.expenses) ? savedDB.expenses : [],
+      movements: Array.isArray(savedDB.movements) ? savedDB.movements : []
+    };
   } catch (e) {
     db = backupDB;
   }
@@ -269,7 +277,16 @@ db.expenses = Array.isArray(db.expenses) ? db.expenses : [];
 db.movements = Array.isArray(db.movements) ? db.movements : [];
 let cart = [];
 let selectedProducts = {};
-function save(){ localStorage.setItem('upholstery', JSON.stringify(db)); }
+function save(){
+  localStorage.setItem('upholstery', JSON.stringify(db));
+  try { if (window.MansourSync && window.MansourSync.onLocalSave) window.MansourSync.onLocalSave(); } catch (e) {}
+}
+// سجل حركة المخزون: بيمنع اختلاف الكميات لما جهازين يبيعوا نفس الصنف في نفس الوقت
+function logMovement(itemId, delta, kind, ref){
+  const d = Number(delta) || 0; if (!d) return;
+  db.movements = Array.isArray(db.movements) ? db.movements : [];
+  db.movements.push({ id: Date.now()*1000 + Math.floor(Math.random()*1000), date: new Date().toISOString(), itemId, delta: d, kind: kind||'', ref: ref===undefined ? '' : String(ref) });
+}
 function fmt(n){ return (Math.round(n*100)/100).toString(); }
 function show(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
@@ -298,7 +315,7 @@ function addStock(id){
   const it=db.items.find(i=>i.id===id);
   const v=+prompt('الكمية اللي دخلت للمخزون من '+it.name);
   if(!v||v<=0) return;
-  it.qty+=v; save(); render();
+  it.qty+=v; logMovement(it.id, v, 'add'); save(); render();
 }
 function subStock(id){
   if(!requireAdmin()) return;
@@ -306,7 +323,7 @@ function subStock(id){
   const v=+prompt('الكمية اللي تنقصها من مخزون '+it.name+' (المتاح '+fmt(it.qty)+')');
   if(!v||v<=0) return;
   if(v>it.qty && !confirm('الكمية أكبر من المتاح وهتبقى بالسالب. تكمل؟')) return;
-  it.qty-=v; save(); render();
+  it.qty-=v; logMovement(it.id, -v, 'sub'); save(); render();
 }
 function toggleProductPicker(force){
   const box=document.getElementById('productPicker');
@@ -373,8 +390,8 @@ function finishSale(){
   const total=cartSum();
   const credit = payType.value==='credit';
   if(credit && !db.customers.length) return alert('ضيف عميل الأول');
-  cart.forEach(c=>{ const it=db.items.find(i=>i.id===c.id); if(it) it.qty-=c.qty; });
   const saleId=Date.now();
+  cart.forEach(c=>{ const it=db.items.find(i=>i.id===c.id); if(it){ it.qty-=c.qty; logMovement(it.id, -c.qty, 'sale', saleId); } });
   db.sales.push({id:saleId,date:new Date().toISOString(),lines:cart.map(c=>({...c,cost:(db.items.find(i=>i.id===c.id)?.cost)||0})),total,type:credit?'credit':'cash',customerId:credit?+sellCustomer.value:null,cancelled:false});
   if(credit){ const cu=db.customers.find(x=>x.id==sellCustomer.value); if(cu){ cu.balance=(cu.balance||0)+total; cu.log=cu.log||[]; cu.log.push({date:new Date().toISOString(),text:'فاتورة آجل',amount:total,saleId}); } }
   cart=[]; save(); render(); alert('تم البيع');
@@ -522,7 +539,7 @@ function importInventoryCSV(input){
         const barcode=idx.barcode>=0?(c[idx.barcode]||'').trim():'';
         const item=db.items.find(x=>(barcode&&x.barcode===barcode)||(!barcode&&x.name===name));
         const data={name,barcode,unit:idx.unit>=0?(c[idx.unit]||'قطعة'):'قطعة',price:Number(c[idx.price])||0,cost:Number(c[idx.cost])||0,qty:Number(c[idx.qty])||0,min:idx.min>=0?(Number(c[idx.min])||0):0};
-        if(item){Object.assign(item,data);updated++;}else{db.items.push({id:Date.now()+added+updated,...data});added++;}
+        if(item){const before=Number(item.qty)||0;Object.assign(item,data);const diff=(Number(item.qty)||0)-before;if(diff)logMovement(item.id,diff,'import');updated++;}else{const nid=Date.now()+added+updated;db.items.push({id:nid,...data});added++;if(Number(data.qty))logMovement(nid,Number(data.qty),'import');}
       }
       save();render();alert('تم الاستيراد. أصناف جديدة: '+added+'، أصناف محدثة: '+updated);
     }catch(e){alert('تعذر الاستيراد: '+e.message);}finally{input.value='';}
@@ -614,7 +631,7 @@ function printSale(id){
 function cancelSale(id){
  if(!requireAdmin())return;const s=db.sales.find(x=>x.id===id);if(!s||s.cancelled)return;
  if(!confirm('سيتم إلغاء الفاتورة وإرجاع الكميات للمخزون وعكس دين العميل إن وجد. هل تريد المتابعة؟'))return;
- s.cancelled=true;s.cancelledAt=new Date().toISOString();(s.lines||[]).forEach(l=>{const it=db.items.find(i=>i.id===l.id);if(it)it.qty=(Number(it.qty)||0)+(Number(l.qty)||0);});
+ s.cancelled=true;s.cancelledAt=new Date().toISOString();(s.lines||[]).forEach(l=>{const it=db.items.find(i=>i.id===l.id);if(it){it.qty=(Number(it.qty)||0)+(Number(l.qty)||0);logMovement(it.id, Number(l.qty)||0, 'cancel', id);}});
  if(s.type==='credit'&&s.customerId!=null){const c=db.customers.find(x=>x.id==s.customerId);if(c){c.balance=(Number(c.balance)||0)-(Number(s.total)||0);c.log=c.log||[];c.log.push({date:new Date().toISOString(),text:'عكس فاتورة ملغاة #'+id,amount:-(Number(s.total)||0),saleId:id});}}
  save();render();alert('تم إلغاء الفاتورة وعكس أثرها');
 }
@@ -660,6 +677,7 @@ function show(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.
 document.addEventListener('DOMContentLoaded',()=>{exDate.value=dayKey();document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));dashboard.classList.add('on');document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===0));render();});
 </script>
 
+<script src="./sync.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
