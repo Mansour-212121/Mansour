@@ -136,6 +136,12 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .stock-item-details>div:last-child{grid-column:1/-1}
 .stock-item-details span{display:block;color:var(--muted);font-size:11.5px;margin-bottom:5px;font-weight:600}
 .stock-item-details strong{display:block;color:var(--ink);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+/* كارت الصنف: بيتضغط عليه فيفتح سجل حركته */
+.item-card{cursor:pointer}
+.item-card:active{background:var(--card2)}
+.item-log-hint{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12.5px;font-weight:700;color:var(--g700)}
+.mv-qty{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mv-summary{text-align:center;font-size:13px;font-weight:700;color:var(--muted);margin:-2px 0 12px}
 
 /* ===== اختيار الأصناف ===== */
 .product-picker{display:none}
@@ -402,6 +408,15 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
   </div>
 </div>
 
+<div id="itemLogModal" class="modal" onclick="if(event.target===this)closeItemLog()">
+  <div class="modal-box">
+    <div class="row"><h3 id="ilName" style="margin:0;font-size:20px"></h3><button class="btn small red" onclick="closeItemLog()">إغلاق</button></div>
+    <div class="total" id="ilQty"></div>
+    <div class="mv-summary" id="ilSummary"></div>
+    <div id="ilList"></div>
+  </div>
+</div>
+
 <nav aria-label="التنقل بين الشاشات">
 <div class="navrow">
 <button class="on" data-page="dashboard" onclick="show('dashboard',this)"><span>🏠</span>الرئيسية</button>
@@ -455,10 +470,15 @@ function save(){
   try { if (window.MansourSync && window.MansourSync.onLocalSave) window.MansourSync.onLocalSave(); } catch (e) {}
 }
 // سجل حركة المخزون: بيمنع اختلاف الكميات لما جهازين يبيعوا نفس الصنف في نفس الوقت
-function logMovement(itemId, delta, kind, ref){
-  const d = Number(delta) || 0; if (!d) return;
+function logMovement(itemId, delta, kind, ref, extra){
+  const d = Number(delta) || 0;
+  const info = extra || {};
+  // الحركة اللي من غير كمية (زي بداية الصنف) بتتسجل بس لما نطلبها
+  if (!d && !info.allowZero) return;
   db.movements = Array.isArray(db.movements) ? db.movements : [];
-  db.movements.push({ id: Date.now()*1000 + Math.floor(Math.random()*1000), date: new Date().toISOString(), itemId, delta: d, kind: kind||'', ref: ref===undefined ? '' : String(ref) });
+  const mv = { id: Date.now()*1000 + Math.floor(Math.random()*1000), date: new Date().toISOString(), itemId, delta: d, kind: kind||'', ref: ref===undefined ? '' : String(ref) };
+  if (info.qty !== undefined) mv.qty = Number(info.qty) || 0;
+  db.movements.push(mv);
 }
 // الأرقام اللي بيتكتبها بإيده: عربي (٢٫٥) أو بفاصلة (2,5) أو نقطة (2.5)
 function parseQty(raw){
@@ -486,7 +506,11 @@ function addItem(){
   if(!requireAdmin()) return;
   const barcode='';
 
-  db.items.push({id:Date.now(),name,barcode,unit:iUnit.value,price:+iPrice.value||0,cost:+iCost.value||0,qty:round2(parseQty(iQty.value)),min:round2(parseQty(iMin.value))});
+  const newId=Date.now();
+  const openingQty=round2(parseQty(iQty.value));
+  db.items.push({id:newId,name,barcode,unit:iUnit.value,price:+iPrice.value||0,cost:+iCost.value||0,qty:openingQty,min:round2(parseQty(iMin.value))});
+  // بداية الصنف بتتسجل في سجل حركته (من غير كمية، عشان ما تتضافش للرصيد مرتين)
+  logMovement(newId, 0, 'new', '', {allowZero:true, qty:openingQty});
   save(); iName.value=iPrice.value=iCost.value=iQty.value=iMin.value=''; render();
 }
 function delItem(id){
@@ -674,6 +698,70 @@ function renderCustomerModal(){
   }).join(''):'<div class="empty">مفيش معاملات للعميل ده</div>';
 }
 function showLog(id){ showCustomer(id); }
+
+/* ============ سجل حركة الصنف ============ */
+let openItemLogId = null;
+// كل حركة للصنف: من سجل الحركات، وكمان الفواتير القديمة اللي اتسجلت قبل ما السجل يبدأ
+function itemMovements(itemId){
+  const out=[], seenSale={};
+  (db.movements||[]).forEach(m=>{
+    if(!m || String(m.itemId)!==String(itemId)) return;
+    const d=new Date(m.date); if(isNaN(d.getTime())) return;
+    if(m.kind==='sale' && m.ref) seenSale[String(m.ref)]=1;
+    out.push({date:d, kind:m.kind||'', delta:Number(m.delta)||0, ref:m.ref||'', openingQty:m.qty});
+  });
+  // فاتورة اتباعت قبل ما سجل الحركة يشتغل: بنجيبها من الفاتورة نفسها
+  (db.sales||[]).forEach(s=>{
+    if(!s || s.cancelled || seenSale[String(s.id)]) return;
+    const line=(s.lines||[]).find(l=>String(l.id)===String(itemId));
+    if(!line) return;
+    const d=new Date(s.date); if(isNaN(d.getTime())) return;
+    out.push({date:d, kind:'sale', delta:-(Number(line.qty)||0), ref:String(s.id), fromInvoice:true});
+  });
+  out.sort((a,b)=>b.date-a.date);
+  return out;
+}
+function mvWhen(d){
+  try { return d.toLocaleDateString('ar-EG')+' - '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
+  catch(e){ return d.toLocaleString(); }
+}
+function mvLabel(m){
+  if(m.kind==='new') return 'بداية الصنف';
+  if(m.kind==='add') return 'دخل مخزون';
+  if(m.kind==='sub') return 'نقص مخزون';
+  if(m.kind==='import') return 'استيراد أو جرد';
+  if(m.kind==='cancel') return 'إلغاء فاتورة'+(m.ref?' رقم '+m.ref:'');
+  if(m.kind==='sale'){
+    const s=db.sales.find(x=>String(x.id)===String(m.ref));
+    const cu=s?db.customers.find(c=>c.id==s.customerId):null;
+    return 'بيع'+(m.ref?' · فاتورة رقم '+m.ref:'')+(cu?' · '+cu.name:'');
+  }
+  return 'حركة مخزون';
+}
+function openItemLog(id){
+  openItemLogId=id;
+  renderItemLog();
+  document.getElementById('itemLogModal').classList.add('on');
+}
+function closeItemLog(){
+  openItemLogId=null;
+  document.getElementById('itemLogModal').classList.remove('on');
+}
+function renderItemLog(){
+  const it=db.items.find(i=>String(i.id)===String(openItemLogId));
+  if(!it){ closeItemLog(); return; }
+  const unit=it.unit||'';
+  document.getElementById('ilName').textContent=it.name;
+  document.getElementById('ilQty').textContent='المتاح دلوقتي: '+fmt(it.qty)+' '+unit;
+  const mv=itemMovements(it.id);
+  const first=mv.length?mv[mv.length-1]:null;
+  document.getElementById('ilSummary').textContent=first?('أول حركة مسجلة: '+mvWhen(first.date)):'';
+  document.getElementById('ilList').innerHTML = mv.length ? mv.map(m=>{
+    const up=m.delta>0, zero=!m.delta;
+    const amount = zero ? ('الكمية الافتتاحية '+fmt(m.openingQty||0)+' '+unit) : ((up?'+ ':'− ')+fmt(Math.abs(m.delta))+' '+unit);
+    return '<div class="tx '+(up?'pay':(zero?'':'debt'))+'"><div class="row"><b>'+escapeHTML(mvLabel(m))+'</b><b class="mv-qty '+(up?'ok':(zero?'':'low'))+'">'+escapeHTML(amount)+'</b></div><div class="muted">'+mvWhen(m.date)+'</div></div>';
+  }).join('') : '<div class="empty">مفيش حركات مسجلة للصنف ده</div>';
+}
 function addSupplier(){
   const name=sName.value.trim();
   if(!name) return alert('اكتب اسم المورد');
@@ -786,7 +874,7 @@ function render(){
   stockCostTotal.textContent=fmt(totalCost)+' ج';
   const q=itemSearch.value.trim();
   const items=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
-  itemList.innerHTML=items.length ? items.map(i=>`<div class="card"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="subStock(${i.id})">− كمية</button><button class="btn red" onclick="delItem(${i.id})">حذف</button></div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
+  itemList.innerHTML=items.length ? items.map(i=>`<div class="card item-card" onclick="openItemLog(${i.id})"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="event.stopPropagation();addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="event.stopPropagation();subStock(${i.id})">− كمية</button><button class="btn red" onclick="event.stopPropagation();delItem(${i.id})">حذف</button></div><div class="item-log-hint">🕘 اضغط تشوف حركة الصنف: اتضاف امتى، اتباع امتى</div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
   sellCustomer.innerHTML=db.customers.map(c=>`<option value="${c.id}">${c.name} (عليه ${fmt(c.balance)})</option>`).join('');
   const cq=custSearch.value.trim();
   const custs=db.customers.filter(c=>c.name.includes(cq)||(c.phone||'').includes(cq));
@@ -798,6 +886,7 @@ function render(){
   suppDebt.textContent=fmt(db.suppliers.reduce((a,s)=>a+(s.balance>0?s.balance:0),0));
   renderReport();
   if(openCust!==null) renderCustomerModal();
+  if(openItemLogId!==null) renderItemLog();
   const today=new Date().toISOString().slice(0,10);
   todayTotal.textContent=fmt(db.sales.filter(s=>s.date.slice(0,10)===today).reduce((a,s)=>a+s.total,0));
 }

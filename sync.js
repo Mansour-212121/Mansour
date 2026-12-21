@@ -205,23 +205,30 @@
       return win;
     }
 
-    // الأصناف: باقي البيانات من الأحدث، والكمية بتتحسب من حركات المخزون بعد أقدم تعديل
-    function mergeItemRecord(id, l, r, mergedMovements) {
+    // الأصناف: باقي البيانات من الأحدث، والكمية = كمية النسخة الأحدث + الحركات اللي هي لسه ما شافتهاش.
+    // مهم: الحركة اللي صاحب النسخة الأحدث عملها بنفسه محسوبة جوه كميته، فما ينفعش تتضاف تاني
+    // (ده اللي كان بيخلي الكمية تتضاعف: 4 تتحسب 8).
+    function roundQty(n) { var v = Number(n); return isFinite(v) ? Math.round(v * 100) / 100 : 0; }
+    function mergeItemRecord(id, l, r, mergedMovements, localOnlyIds, remoteOnlyIds) {
       var lS = localStamp('items', id), rS = stampOfRemote('items', id);
       var winnerIsRemote = rS >= lS;
       var win = clone(winnerIsRemote ? r : l);
-      var lose = winnerIsRemote ? l : r;
-      var olderRec = winnerIsRemote ? l : r;
-      var olderStamp = winnerIsRemote ? lS : rS;
-      if (olderStamp) {
-        var delta = 0, found = false;
+      var winnerStamp = Math.max(lS, rS);
+      var loserStamp = Math.min(lS, rS);
+      var loserIds = winnerIsRemote ? (localOnlyIds || {}) : (remoteOnlyIds || {});
+      if (winnerStamp) {
+        var delta = 0;
         toArray(mergedMovements).forEach(function (m) {
           if (!m || String(m.itemId) !== String(id)) return;
+          var d = Number(m.delta) || 0;
+          if (!d) return;
           var t = Date.parse(m.date || '') || 0;
-          if (t > olderStamp) { delta += Number(m.delta) || 0; found = true; }
+          // حركة أحدث من النسختين: مفيش نسخة فيهم حسبتها
+          if (t > winnerStamp) { delta += d; return; }
+          // حركة لسه مرفوعتش من الجهاز اللي نسخته أقدم: صاحب النسخة الأحدث ما يعرفهاش
+          if (t > loserStamp && loserIds[String(m.id)]) delta += d;
         });
-        // نبدأ من أقدم نسخة ونضيف عليها الحركات اللي حصلت بعدها (بيع من جهازين في نفس الوقت)
-        if (found) win.qty = (Number(olderRec.qty) || 0) + delta;
+        if (delta) win.qty = roundQty((Number(win.qty) || 0) + delta);
       }
       return win;
     }
@@ -253,6 +260,14 @@
     });
 
     // 2) الأصناف بعد ما عرفنا كل حركات المخزون
+    // الحركات اللي موجودة على جهاز واحد بس (لسه ما اتزامنتش) هي اللي بتحتاج تتضاف للكمية
+    var localOnlyMovementIds = {}, remoteOnlyMovementIds = {};
+    Object.keys(localMaps.movements).forEach(function (id) {
+      if (!remoteMaps.movements[id]) localOnlyMovementIds[id] = 1;
+    });
+    Object.keys(remoteMaps.movements).forEach(function (id) {
+      if (!localMaps.movements[id]) remoteOnlyMovementIds[id] = 1;
+    });
     (function () {
       var section = 'items';
       var list = [];
@@ -265,7 +280,7 @@
         var chosen = pickWinner(section, id, l, r);
         if (!chosen) return;
         var rec = chosen.rec;
-        if (l && r) rec = mergeItemRecord(id, l, r, merged.movements);
+        if (l && r) rec = mergeItemRecord(id, l, r, merged.movements, localOnlyMovementIds, remoteOnlyMovementIds);
         list.push(rec);
         if (chosen.remoteJson !== null && canon(rec) === chosen.remoteJson) {
           newKnown[section][id] = { json: canon(rec), stamp: Math.max(chosen.lS, chosen.rS) };
