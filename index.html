@@ -140,10 +140,17 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .product-picker{display:none}
 .product-picker.on{display:block}
 .product-choice{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid var(--line2);border-radius:var(--r2);margin:8px 0;background:#fffefb}
-.qty-controls{display:flex;align-items:center;gap:10px}
+.qty-controls{display:flex;align-items:center;gap:6px}
 .qty-controls button{width:38px;height:38px;border:0;border-radius:var(--r1);font-size:22px;font-weight:700;background:var(--g100);color:var(--g800);font-family:var(--font)}
 .qty-controls button.minus{background:#f1ece0;color:var(--slate)}
-.qty-number{min-width:22px;text-align:center;font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+/* خانة الكمية: بيتكتب فيها رقم عشري زي 2.5 متر، والزائد والناقص بيفضلوا للخطوات الصحيحة */
+.qty-input{width:54px;padding:7px 3px;border:1px solid var(--line2);border-radius:var(--r1);background:#fffefb;color:var(--ink);font-family:var(--font);font-size:17px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.qty-input:focus{outline:2px solid var(--g500);outline-offset:1px}
+.discount-row{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.discount-row label{font-size:14px;font-weight:700;color:var(--ink2)}
+.discount-input{width:84px;padding:9px 6px;border:1px solid var(--line2);border-radius:var(--r1);background:#fffefb;color:var(--ink);font-family:var(--font);font-size:16px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.discount-input:focus{outline:2px solid var(--g500);outline-offset:1px}
+.discount-info{min-height:20px;font-size:13px;font-weight:700;color:var(--muted);text-align:center;margin-bottom:4px}
 
 /* ===== التبويبات ===== */
 .tabs{display:flex;gap:8px;margin-bottom:12px}
@@ -225,6 +232,12 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <h3>الفاتورة</h3>
     <div id="cart"></div>
     <div class="total" id="cartTotal">الإجمالي: 0</div>
+    <div class="discount-row">
+      <label for="sellDiscount">خصم %</label>
+      <input class="discount-input" id="sellDiscount" type="text" inputmode="decimal" placeholder="0" oninput="renderCartTotals()" onblur="normalizeDiscount()" />
+      <button class="btn small" type="button" style="background:var(--slate);color:#fff" onclick="clearDiscount()">مسح</button>
+    </div>
+    <div class="discount-info" id="discountInfo"></div>
     <select id="payType" onchange="payChange()">
       <option value="cash">نقدي</option>
       <option value="credit">آجل</option>
@@ -237,6 +250,10 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <h3>تم البيع ✓</h3>
     <div class="line"><span>رقم الفاتورة</span><b id="lsId"></b></div>
     <div class="line"><span>العميل</span><b id="lsCust"></b></div>
+    <div id="lsDiscountRows" style="display:none">
+      <div class="line"><span>الإجمالي قبل الخصم</span><b id="lsSubtotal"></b></div>
+      <div class="line"><span id="lsDiscountLabel">الخصم</span><b id="lsDiscount"></b></div>
+    </div>
     <div class="line"><span>الإجمالي</span><b id="lsTotal"></b></div>
     <button class="btn wa" onclick="sendSaleWhatsApp(lastSaleId)">📲 إرسال الفاتورة على واتساب</button>
     <div class="btns">
@@ -258,8 +275,8 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <select id="iUnit"><option>متر</option><option>قطعة</option><option>كيلو</option></select>
     <input id="iPrice" type="number" step="0.01" placeholder="سعر البيع">
     <input id="iCost" type="number" step="0.01" placeholder="سعر الشراء">
-    <input id="iQty" type="number" step="0.01" placeholder="الكمية الحالية">
-    <input id="iMin" type="number" step="0.01" placeholder="حد التنبيه">
+    <input id="iQty" type="text" inputmode="decimal" placeholder="الكمية الحالية">
+    <input id="iMin" type="text" inputmode="decimal" placeholder="حد التنبيه">
     <button class="btn" onclick="addItem()">حفظ الصنف</button>
   </div>
   <input class="search" id="itemSearch" placeholder="ابحث بالاسم أو الباركود" oninput="render()">
@@ -444,7 +461,18 @@ function logMovement(itemId, delta, kind, ref){
   db.movements = Array.isArray(db.movements) ? db.movements : [];
   db.movements.push({ id: Date.now()*1000 + Math.floor(Math.random()*1000), date: new Date().toISOString(), itemId, delta: d, kind: kind||'', ref: ref===undefined ? '' : String(ref) });
 }
-function fmt(n){ return (Math.round(n*100)/100).toString(); }
+// الأرقام اللي بيتكتبها بإيده: عربي (٢٫٥) أو بفاصلة (2,5) أو نقطة (2.5)
+function parseQty(raw){
+  if(raw===null||raw===undefined) return 0;
+  let s=String(raw).trim();
+  if(!s) return 0;
+  s=s.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-0x0660)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-0x06F0)).replace(/[٫،,]/g,'.').replace(/[\s\u00A0]/g,'').replace(/[^0-9.\-]/g,'');
+  const v=Number(s);
+  return isFinite(v)?v:0;
+}
+// بيتجنب أرقام غريبة زي 0.30000000000000004 ويسيب رقمين عشريين على الأكثر
+function round2(n){ const v=Number(n); return isFinite(v)?Math.round(v*100)/100:0; }
+function fmt(n){ const v=round2(n); return (v===0?0:v).toString(); }
 function show(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.getElementById(id).classList.add('on');
@@ -459,7 +487,7 @@ function addItem(){
   if(!requireAdmin()) return;
   const barcode=iBarcode.value.trim();
   if(barcode && db.items.some(x=>(x.barcode||'')===barcode)) return alert('كود الباركود مستخدم لصنف آخر');
-  db.items.push({id:Date.now(),name,barcode,unit:iUnit.value,price:+iPrice.value||0,cost:+iCost.value||0,qty:+iQty.value||0,min:+iMin.value||0});
+  db.items.push({id:Date.now(),name,barcode,unit:iUnit.value,price:+iPrice.value||0,cost:+iCost.value||0,qty:round2(parseQty(iQty.value)),min:round2(parseQty(iMin.value))});
   save(); iName.value=iBarcode.value=iPrice.value=iCost.value=iQty.value=iMin.value=''; render();
 }
 function delItem(id){
@@ -470,17 +498,17 @@ function delItem(id){
 function addStock(id){
   if(!requireAdmin()) return;
   const it=db.items.find(i=>i.id===id);
-  const v=+prompt('الكمية اللي دخلت للمخزون من '+it.name);
+  const v=round2(parseQty(prompt('الكمية اللي دخلت للمخزون من '+it.name+' (ممكن تكتب كسر زي 2.5)')));
   if(!v||v<=0) return;
-  it.qty+=v; logMovement(it.id, v, 'add'); save(); render();
+  it.qty=round2((Number(it.qty)||0)+v); logMovement(it.id, v, 'add'); save(); render();
 }
 function subStock(id){
   if(!requireAdmin()) return;
   const it=db.items.find(i=>i.id===id);
-  const v=+prompt('الكمية اللي تنقصها من مخزون '+it.name+' (المتاح '+fmt(it.qty)+')');
+  const v=round2(parseQty(prompt('الكمية اللي تنقصها من مخزون '+it.name+' (المتاح '+fmt(it.qty)+' - ممكن تكتب كسر زي 0.5)')));
   if(!v||v<=0) return;
   if(v>it.qty && !confirm('الكمية أكبر من المتاح وهتبقى بالسالب. تكمل؟')) return;
-  it.qty-=v; logMovement(it.id, -v, 'sub'); save(); render();
+  it.qty=round2((Number(it.qty)||0)-v); logMovement(it.id, -v, 'sub'); save(); render();
 }
 function toggleProductPicker(force){
   const box=document.getElementById('productPicker');
@@ -489,9 +517,20 @@ function toggleProductPicker(force){
   if(open){ selectedProducts={}; renderProductPicker(); }
 }
 function changeSelectedQty(id,delta){
-  const next=(selectedProducts[id]||0)+delta;
+  const next=round2((Number(selectedProducts[id])||0)+delta);
   selectedProducts[id]=Math.max(0,next);
   renderProductPicker();
+}
+// الكمية بتتكتب في خانة الفاتورة نفسها، يعني ممكن 2.5 متر
+function setSelectedQty(id,raw){
+  const v=round2(parseQty(raw));
+  selectedProducts[id]=v>0?v:0;
+}
+// لما يسيب الخانة بنظبط شكل الرقم (2.50 تبقى 2.5)
+function normalizeQtyInput(el,id){
+  const v=round2(parseQty(el.value));
+  selectedProducts[id]=v>0?v:0;
+  el.value=fmt(selectedProducts[id]);
 }
 function renderProductPicker(){
   const q=(document.getElementById('sellSearch')?.value||'').trim();
@@ -501,7 +540,7 @@ function renderProductPicker(){
       <div><b>${i.name}</b><div class="muted">${i.barcode?`باركود: ${i.barcode} · `:''}${fmt(i.price)} ج · المتاح ${fmt(i.qty)} ${i.unit}</div></div>
       <div class="qty-controls">
         <button class="minus" onclick="changeSelectedQty(${i.id},-1)">−</button>
-        <span class="qty-number">${selectedProducts[i.id]||0}</span>
+        <input class="qty-input" type="text" inputmode="decimal" value="${fmt(selectedProducts[i.id]||0)}" oninput="setSelectedQty(${i.id},this.value)" onblur="normalizeQtyInput(this,${i.id})" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}" aria-label="الكمية" />
         <button onclick="changeSelectedQty(${i.id},1)">＋</button>
       </div>
     </div>`).join(''):'<div class="empty">مفيش منتجات مطابقة</div>';
@@ -512,7 +551,7 @@ function addSelectedProducts(){
     const qty=selectedProducts[item.id]||0;
     if(qty>0){
       const existing=cart.find(c=>c.id===item.id);
-      if(existing){ existing.qty+=qty; }
+      if(existing){ existing.qty=round2((Number(existing.qty)||0)+qty); }
       else{ cart.push({id:item.id,name:item.name,unit:item.unit,price:item.price,qty}); }
       added=true;
     }
@@ -524,7 +563,7 @@ function addSelectedProducts(){
 }
 function addToCart(){
   const item=db.items.find(i=>i.id==sellItem.value);
-  const q=+sellQty.value;
+  const q=round2(parseQty(sellQty.value));
   if(!item||!q) return alert('اختار الصنف واكتب الكمية');
   if(q>item.qty && !confirm('الكمية أكبر من المخزون. تكمل؟')) return;
   cart.push({id:item.id,name:item.name,unit:item.unit,price:item.price,qty:q});
@@ -536,22 +575,57 @@ function addByBarcode(){
   const item=db.items.find(i=>(i.barcode||'')===code);
   if(!item) return alert('الباركود غير مسجل. أضف كود الصنف من قسم المخزون أولاً.');
   const existing=cart.find(c=>c.id===item.id);
-  if(existing) existing.qty+=1; else cart.push({id:item.id,name:item.name,unit:item.unit,price:item.price,qty:1});
+  if(existing) existing.qty=round2((Number(existing.qty)||0)+1); else cart.push({id:item.id,name:item.name,unit:item.unit,price:item.price,qty:1});
   document.getElementById('sellBarcode').value=''; render(); document.getElementById('sellBarcode').focus();
 }
 function removeFromCart(i){ cart.splice(i,1); render(); }
-function cartSum(){ return cart.reduce((s,c)=>s+c.price*c.qty,0); }
+function cartSum(){ return round2(cart.reduce((s,c)=>s+(Number(c.price)||0)*(Number(c.qty)||0),0)); }
+// نسبة الخصم اللي كتبها على الفاتورة (فاضية أو صفر = من غير خصم)
+function discountPct(){
+  const el=document.getElementById('sellDiscount');
+  const v=parseQty(el?el.value:'');
+  if(!(v>0)) return 0;
+  return Math.min(100,round2(v));
+}
+function cartTotals(){
+  const subtotal=cartSum();
+  const pct=discountPct();
+  const amount=pct?round2(subtotal*pct/100):0;
+  return {subtotal,pct,amount,total:round2(subtotal-amount)};
+}
+function renderCartTotals(){
+  const t=cartTotals();
+  const ct=document.getElementById('cartTotal'); if(ct) ct.textContent='الإجمالي: '+fmt(t.total);
+  const info=document.getElementById('discountInfo');
+  if(info) info.textContent = t.pct ? ('قبل الخصم '+fmt(t.subtotal)+' ج · خصم '+fmt(t.pct)+'% = '+fmt(t.amount)+' ج') : '';
+}
+function normalizeDiscount(){
+  const el=document.getElementById('sellDiscount'); if(!el) return;
+  const p=discountPct();
+  el.value = p?fmt(p):'';
+  renderCartTotals();
+}
+function clearDiscount(){
+  const el=document.getElementById('sellDiscount'); if(el) el.value='';
+  renderCartTotals();
+}
 function payChange(){ const c=payType.value==='credit'; sellCustomer.style.display=c?'block':'none'; sellCustTx.style.display=c?'inline-block':'none'; }
 function finishSale(){
   if(!cart.length) return alert('الفاتورة فاضية');
-  const total=cartSum();
+  const t=cartTotals();
+  const total=t.total;
   const credit = payType.value==='credit';
   if(credit && !db.customers.length) return alert('ضيف عميل الأول');
   const saleId=Date.now();
-  cart.forEach(c=>{ const it=db.items.find(i=>i.id===c.id); if(it){ it.qty-=c.qty; logMovement(it.id, -c.qty, 'sale', saleId); } });
-  db.sales.push({id:saleId,date:new Date().toISOString(),lines:cart.map(c=>({...c,cost:(db.items.find(i=>i.id===c.id)?.cost)||0})),total,type:credit?'credit':'cash',customerId:credit?+sellCustomer.value:null,cancelled:false});
-  if(credit){ const cu=db.customers.find(x=>x.id==sellCustomer.value); if(cu){ cu.balance=(cu.balance||0)+total; cu.log=cu.log||[]; cu.log.push({date:new Date().toISOString(),text:'فاتورة آجل',amount:total,saleId}); } }
-  cart=[]; save(); render(); showLastSale(saleId);
+  cart.forEach(c=>{ const it=db.items.find(i=>i.id===c.id); if(it){ it.qty=round2((Number(it.qty)||0)-(Number(c.qty)||0)); logMovement(it.id, -c.qty, 'sale', saleId); } });
+  const sale={id:saleId,date:new Date().toISOString(),lines:cart.map(c=>({...c,cost:(db.items.find(i=>i.id===c.id)?.cost)||0})),total,type:credit?'credit':'cash',customerId:credit?+sellCustomer.value:null,cancelled:false};
+  // الخصم بيتسجل كحقل زيادة على الفاتورة نفسها بس، والفواتير القديمة من غير خصم زي ما هي
+  if(t.pct){ sale.discount=t.pct; sale.discountAmount=t.amount; }
+  db.sales.push(sale);
+  if(credit){ const cu=db.customers.find(x=>x.id==sellCustomer.value); if(cu){ cu.balance=round2((Number(cu.balance)||0)+total); cu.log=cu.log||[]; cu.log.push({date:new Date().toISOString(),text:'فاتورة آجل',amount:total,saleId}); } }
+  cart=[];
+  const dEl=document.getElementById('sellDiscount'); if(dEl) dEl.value='';
+  save(); render(); showLastSale(saleId);
 }
 function addCustomer(){
   const name=cName.value.trim();
@@ -675,7 +749,7 @@ function badge(b){ return b>0 ? '<span class="badge debt">عليه '+fmt(b)+'</s
 function requireAdmin(){ return true; }
 function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"';}
 function exportInventoryCSV(){
-  const rows=[['الباركود','اسم الصنف','الوحدة','سعر البيع','سعر الشراء','الكمية','حد التنبيه'],...db.items.map(i=>[i.barcode||'',i.name,i.unit,i.price,i.cost,i.qty,i.min])];
+  const rows=[['الباركود','اسم الصنف','الوحدة','سعر البيع','سعر الشراء','الكمية','حد التنبيه'],...db.items.map(i=>[i.barcode||'',i.name,i.unit,i.price,i.cost,fmt(i.qty),fmt(i.min)])];
   const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='مخزون-التنجيد-'+new Date().toISOString().slice(0,10)+'.csv'; a.click(); URL.revokeObjectURL(url);
 }
@@ -695,7 +769,7 @@ function importInventoryCSV(input){
         const c=parseCSVLine(line),name=(c[idx.name]||'').trim(); if(!name)continue;
         const barcode=idx.barcode>=0?(c[idx.barcode]||'').trim():'';
         const item=db.items.find(x=>(barcode&&x.barcode===barcode)||(!barcode&&x.name===name));
-        const data={name,barcode,unit:idx.unit>=0?(c[idx.unit]||'قطعة'):'قطعة',price:Number(c[idx.price])||0,cost:Number(c[idx.cost])||0,qty:Number(c[idx.qty])||0,min:idx.min>=0?(Number(c[idx.min])||0):0};
+        const data={name,barcode,unit:idx.unit>=0?(c[idx.unit]||'قطعة'):'قطعة',price:Number(c[idx.price])||0,cost:Number(c[idx.cost])||0,qty:round2(parseQty(c[idx.qty])),min:idx.min>=0?round2(parseQty(c[idx.min])):0};
         if(item){const before=Number(item.qty)||0;Object.assign(item,data);const diff=(Number(item.qty)||0)-before;if(diff)logMovement(item.id,diff,'import');updated++;}else{const nid=Date.now()+added+updated;db.items.push({id:nid,...data});added++;if(Number(data.qty))logMovement(nid,Number(data.qty),'import');}
       }
       save();render();alert('تم الاستيراد. أصناف جديدة: '+added+'، أصناف محدثة: '+updated);
@@ -704,8 +778,8 @@ function importInventoryCSV(input){
 }
 
 function render(){
-  document.getElementById('cart').innerHTML=cart.length ? cart.map((c,i)=>`<div class="line"><span>${c.name} × ${c.qty} ${c.unit}</span><span>${fmt(c.price*c.qty)} <button class="xbtn" onclick="removeFromCart(${i})">✕</button></span></div>`).join('') : '<div class="empty">الفاتورة فاضية</div>';
-  cartTotal.textContent='الإجمالي: '+fmt(cartSum());
+  document.getElementById('cart').innerHTML=cart.length ? cart.map((c,i)=>`<div class="line"><span>${c.name} × ${fmt(c.qty)} ${c.unit}</span><span>${fmt((Number(c.price)||0)*(Number(c.qty)||0))} <button class="xbtn" onclick="removeFromCart(${i})">✕</button></span></div>`).join('') : '<div class="empty">الفاتورة فاضية</div>';
+  renderCartTotals();
   if(document.getElementById('productPicker')?.classList.contains('on')) renderProductPicker();
   const totalQty=db.items.reduce((a,i)=>a+(Number(i.qty)||0),0);
   const totalCost=db.items.reduce((a,i)=>a+(Number(i.cost)||0)*(Number(i.qty)||0),0);
@@ -781,12 +855,12 @@ function renderSalesHistory(){
 function printSale(id){
  const s=db.sales.find(x=>x.id===id);if(!s)return;const cu=db.customers.find(c=>c.id==s.customerId),w=window.open('','_blank','width=700,height=800');
  if(!w)return alert('اسمح بفتح النوافذ المنبثقة لطباعة الفاتورة');
- w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة منصور</title><style>body{font-family:Tahoma,Arial;padding:25px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:9px;text-align:right}.sum{font-size:20px;font-weight:bold;margin-top:20px}</style><h2>منصور - فاتورة بيع</h2><p>رقم الفاتورة: ${s.id}</p><p>التاريخ: ${new Date(s.date).toLocaleString('ar-EG')}</p><p>العميل: ${cu?escapeHTML(cu.name):'نقدي'}</p><table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${s.lines.map(l=>`<tr><td>${escapeHTML(l.name)}</td><td>${fmt(l.qty)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty*l.price)}</td></tr>`).join('')}</table><div class="sum">الإجمالي: ${money(s.total)}</div><p>شكرًا لتعاملكم معنا</p><script>window.onload=()=>window.print()<\/script></html>`);w.document.close();
+ w.document.write(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة منصور</title><style>body{font-family:Tahoma,Arial;padding:25px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:9px;text-align:right}.sum{font-size:20px;font-weight:bold;margin-top:20px}</style><h2>منصور - فاتورة بيع</h2><p>رقم الفاتورة: ${s.id}</p><p>التاريخ: ${new Date(s.date).toLocaleString('ar-EG')}</p><p>العميل: ${cu?escapeHTML(cu.name):'نقدي'}</p><table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>${s.lines.map(l=>`<tr><td>${escapeHTML(l.name)}</td><td>${fmt(l.qty)}</td><td>${fmt(l.price)}</td><td>${fmt(l.qty*l.price)}</td></tr>`).join('')}</table>${Number(s.discount)>0?`<div class="sum" style="font-size:16px">قبل الخصم: ${money(round2((Number(s.total)||0)+(Number(s.discountAmount)||0)))}</div><div class="sum" style="font-size:16px">خصم ${fmt(Number(s.discount))}%: -${money(Number(s.discountAmount)||0)}</div>`:''}<div class="sum">الإجمالي: ${money(s.total)}</div><p>شكرًا لتعاملكم معنا</p><script>window.onload=()=>window.print()<\/script></html>`);w.document.close();
 }
 function cancelSale(id){
  if(!requireAdmin())return;const s=db.sales.find(x=>x.id===id);if(!s||s.cancelled)return;
  if(!confirm('سيتم إلغاء الفاتورة وإرجاع الكميات للمخزون وعكس دين العميل إن وجد. هل تريد المتابعة؟'))return;
- s.cancelled=true;s.cancelledAt=new Date().toISOString();(s.lines||[]).forEach(l=>{const it=db.items.find(i=>i.id===l.id);if(it){it.qty=(Number(it.qty)||0)+(Number(l.qty)||0);logMovement(it.id, Number(l.qty)||0, 'cancel', id);}});
+ s.cancelled=true;s.cancelledAt=new Date().toISOString();(s.lines||[]).forEach(l=>{const it=db.items.find(i=>i.id===l.id);if(it){it.qty=round2((Number(it.qty)||0)+(Number(l.qty)||0));logMovement(it.id, Number(l.qty)||0, 'cancel', id);}});
  if(s.type==='credit'&&s.customerId!=null){const c=db.customers.find(x=>x.id==s.customerId);if(c){c.balance=(Number(c.balance)||0)-(Number(s.total)||0);c.log=c.log||[];c.log.push({date:new Date().toISOString(),text:'عكس فاتورة ملغاة #'+id,amount:-(Number(s.total)||0),saleId:id});}}
  save();render();alert('تم إلغاء الفاتورة وعكس أثرها');
 }
@@ -864,6 +938,11 @@ function saleWhatsAppText(sale){
     out.push('• ' + l.name + ' × ' + qty + ' = ' + fmt((Number(l.price) || 0) * (Number(l.qty) || 0)) + ' ج');
   });
   out.push('');
+  const discPct = Number(sale.discount) || 0, discAmt = Number(sale.discountAmount) || 0;
+  if (discPct > 0) {
+    out.push('المجموع: ' + fmt(round2((Number(sale.total) || 0) + discAmt)) + ' ج');
+    out.push('خصم ' + fmt(discPct) + '%: -' + fmt(discAmt) + ' ج');
+  }
   out.push('الإجمالي: ' + fmt(Number(sale.total) || 0) + ' ج');
   out.push('شكراً لتعاملكم معنا');
   return out.join('\n');
@@ -887,6 +966,14 @@ function showLastSale(id){
   const cu = db.customers.find(c => c.id == sale.customerId);
   document.getElementById('lsId').textContent = '#' + sale.id;
   document.getElementById('lsCust').textContent = cu ? cu.name : 'نقدي';
+  const pct = Number(sale.discount) || 0, discAmt = Number(sale.discountAmount) || 0;
+  const rows = document.getElementById('lsDiscountRows');
+  if (rows) rows.style.display = pct > 0 ? 'block' : 'none';
+  if (pct > 0) {
+    document.getElementById('lsSubtotal').textContent = money(round2((Number(sale.total) || 0) + discAmt));
+    document.getElementById('lsDiscountLabel').textContent = 'خصم ' + fmt(pct) + '%';
+    document.getElementById('lsDiscount').textContent = '−' + money(discAmt);
+  }
   document.getElementById('lsTotal').textContent = money(sale.total);
   card.style.display = 'block';
   try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { card.scrollIntoView(); }
