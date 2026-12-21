@@ -715,6 +715,21 @@ function renderCustomerModal(){
   }).join(''):'<div class="empty">مفيش معاملات للعميل ده</div>';
 }
 function showLog(id){ showCustomer(id); }
+// آخر تعامل مع العميل: أحدث حركة في حسابه أو أحدث فاتورة باسمه
+function customerActivityTime(cu){
+  let t=0;
+  ((cu&&cu.log)||[]).forEach(e=>{ const d=Date.parse(e&&e.date); if(d>t) t=d; });
+  (db.sales||[]).forEach(s=>{ if(s&&String(s.customerId)===String(cu.id)){ const d=Date.parse(s.date); if(d>t) t=d; } });
+  return t;
+}
+// الأحدث تعاملًا فوق، واللي لسه ما اتعملش معاه حاجة آخر القائمة بالاسم
+function sortCustomersByActivity(list){
+  return list.slice().sort((a,b)=>{
+    const ta=customerActivityTime(a), tb=customerActivityTime(b);
+    if(ta!==tb) return tb-ta;
+    return String(a.name||'').localeCompare(String(b.name||''),'ar');
+  });
+}
 
 /* ============ سجل حركة الصنف ============ */
 let openItemLogId = null;
@@ -953,7 +968,7 @@ function render(){
   }).join('') : '<div class="empty">مفيش أصناف</div>';
   sellCustomer.innerHTML=db.customers.map(c=>`<option value="${c.id}">${c.name} (عليه ${fmt(c.balance)})</option>`).join('');
   const cq=custSearch.value.trim();
-  const custs=db.customers.filter(c=>c.name.includes(cq)||(c.phone||'').includes(cq));
+  const custs=sortCustomersByActivity(db.customers.filter(c=>c.name.includes(cq)||(c.phone||'').includes(cq)));
   custList.innerHTML=custs.length ? custs.map(c=>`<div class="card customer-card"><div class="row"><b class="cname" onclick="showCustomer(${c.id})">${c.name}</b><span class="customer-balance">${fmt(c.balance)} ج</span></div><div class="muted">${c.phone||''}</div><div class="btns"><button class="btn orange" onclick="addDebt(${c.id})">+ دين</button><button class="btn green" onclick="payCustomer(${c.id})">سداد</button><button class="btn red" onclick="delCustomer(${c.id})">حذف</button></div></div>`).join('') : '<div class="empty">مفيش عملاء</div>';
   custCount.textContent=db.customers.length;
   custDebt.textContent=fmt(db.customers.reduce((a,c)=>a+(c.balance>0?c.balance:0),0));
