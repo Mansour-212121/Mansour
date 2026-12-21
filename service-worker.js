@@ -1,5 +1,7 @@
-const CACHE_NAME = 'mansour-pos-v4';
-const APP_SHELL = ['./', './index.html', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'mansour-pos-v5';
+const APP_SHELL = ['./', './index.html', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png',
+  // خط الواجهة: بيتحفظ مع التطبيق عشان يفضل شكله ثابت من غير إنترنت
+  './cairo-arabic.woff2', './cairo-latin.woff2'];
 // مكتبة المزامنة بتتحفظ بعد أول فتح عشان البرنامج يفضل شغال من غير إنترنت
 const SDK_CACHE = 'mansour-sdk-v1';
 const SDK_PREFIX = 'https://www.gstatic.com/firebasejs/';
