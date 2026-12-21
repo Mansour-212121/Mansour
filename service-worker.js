@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mansour-pos-v3';
+const CACHE_NAME = 'mansour-pos-v4';
 const APP_SHELL = ['./', './index.html', './sync.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // مكتبة المزامنة بتتحفظ بعد أول فتح عشان البرنامج يفضل شغال من غير إنترنت
 const SDK_CACHE = 'mansour-sdk-v1';
