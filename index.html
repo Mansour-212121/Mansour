@@ -142,6 +142,10 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .item-log-hint{display:flex;align-items:center;gap:6px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12.5px;font-weight:700;color:var(--g700)}
 .mv-qty{font-variant-numeric:tabular-nums;white-space:nowrap}
 .mv-summary{text-align:center;font-size:13px;font-weight:700;color:var(--muted);margin:-2px 0 12px}
+.il-actions{display:flex;gap:6px;flex-shrink:0}
+.low-line{display:inline-block;margin-top:7px;background:var(--red-bg);color:var(--red);border-radius:var(--pill);padding:3px 10px;font-size:11.5px;font-weight:700}
+.fld{display:block}
+.fld>span{display:block;color:var(--muted);font-size:12px;font-weight:600;margin:0 2px -3px}
 
 /* ===== اختيار الأصناف ===== */
 .product-picker{display:none}
@@ -410,10 +414,22 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 
 <div id="itemLogModal" class="modal" onclick="if(event.target===this)closeItemLog()">
   <div class="modal-box">
-    <div class="row"><h3 id="ilName" style="margin:0;font-size:20px"></h3><button class="btn small red" onclick="closeItemLog()">إغلاق</button></div>
-    <div class="total" id="ilQty"></div>
-    <div class="mv-summary" id="ilSummary"></div>
-    <div id="ilList"></div>
+    <div class="row"><h3 id="ilName" style="margin:0;font-size:20px"></h3><div class="il-actions"><button class="btn small green" id="ilEditBtn" onclick="startItemEdit()">✏️ تعديل</button><button class="btn small red" onclick="closeItemLog()">إغلاق</button></div></div>
+    <div id="ilView">
+      <div class="total" id="ilQty"></div>
+      <div class="mv-summary" id="ilSummary"></div>
+      <div id="ilList"></div>
+    </div>
+    <div id="ilEditBox" style="display:none">
+      <div class="mv-summary" id="ieQtyLine"></div>
+      <label class="fld"><span>اسم الصنف</span><input id="ieName" type="text" autocomplete="off"></label>
+      <label class="fld"><span>سعر البيع للوحدة (ج)</span><input id="iePrice" type="text" inputmode="decimal"></label>
+      <label class="fld"><span>سعر الشراء للوحدة (ج)</span><input id="ieCost" type="text" inputmode="decimal"></label>
+      <label class="fld"><span id="ieMinLabel">حد التنبيه</span><input id="ieMin" type="text" inputmode="decimal" placeholder="0 = من غير تنبيه"></label>
+      <div class="mini" style="margin:0 2px 10px">الكمية مش بتتغير من هنا — استخدم «+ كمية» و«− كمية» من كارت الصنف.</div>
+      <button class="btn" onclick="saveItemEdit()">حفظ التعديل</button>
+      <div class="btns"><button class="btn small" style="background:var(--slate);color:#fff" onclick="cancelItemEdit()">رجوع من غير حفظ</button></div>
+    </div>
   </div>
 </div>
 
@@ -492,6 +508,7 @@ function parseQty(raw){
 // بيتجنب أرقام غريبة زي 0.30000000000000004 ويسيب رقمين عشريين على الأكثر
 function round2(n){ const v=Number(n); return isFinite(v)?Math.round(v*100)/100:0; }
 function fmt(n){ const v=round2(n); return (v===0?0:v).toString(); }
+function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function show(id,btn){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.getElementById(id).classList.add('on');
@@ -740,12 +757,68 @@ function mvLabel(m){
 }
 function openItemLog(id){
   openItemLogId=id;
-  renderItemLog();
+  setItemLogMode(false);
   document.getElementById('itemLogModal').classList.add('on');
 }
 function closeItemLog(){
   openItemLogId=null;
   document.getElementById('itemLogModal').classList.remove('on');
+  const view=document.getElementById('ilView'), box=document.getElementById('ilEditBox'), btn=document.getElementById('ilEditBtn');
+  if(view) view.style.display='block';
+  if(box) box.style.display='none';
+  if(btn) btn.style.display='';
+}
+// نفس الشاشة: عرض الحركة أو وضع التعديل
+function setItemLogMode(edit){
+  const view=document.getElementById('ilView'), box=document.getElementById('ilEditBox'), btn=document.getElementById('ilEditBtn');
+  if(!view||!box||!btn) return;
+  view.style.display=edit?'none':'block';
+  box.style.display=edit?'block':'none';
+  btn.style.display=edit?'none':'';
+  if(!edit && openItemLogId!==null) renderItemLog();
+}
+function startItemEdit(){
+  const it=db.items.find(i=>String(i.id)===String(openItemLogId));
+  if(!it) return;
+  if(!requireAdmin()) return;
+  document.getElementById('ieName').value=it.name||'';
+  document.getElementById('iePrice').value=fmt(it.price);
+  document.getElementById('ieCost').value=fmt(it.cost);
+  document.getElementById('ieMin').value=fmt(it.min||0);
+  document.getElementById('ieMinLabel').textContent='حد التنبيه'+(it.unit?' ('+it.unit+')':'');
+  document.getElementById('ieQtyLine').textContent='المتاح دلوقتي: '+fmt(it.qty)+' '+(it.unit||'');
+  document.getElementById('ilName').textContent='تعديل الصنف';
+  setItemLogMode(true);
+  try{ document.getElementById('ieName').focus(); }catch(e){}
+}
+function cancelItemEdit(){
+  setItemLogMode(false);
+}
+// الأرقام ممكن تتكتب عربي (٢٫٥) أو بفاصلة — بنقراها زي خانة الكمية بالظبط
+function editFieldValue(id,label){
+  const raw=String(document.getElementById(id).value||'').trim();
+  const norm=raw.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-0x0660)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-0x06F0));
+  if(norm && !/[0-9]/.test(norm)) return {error:'اكتب '+label+' بالأرقام'};
+  const v=round2(parseQty(raw));
+  if(v<0) return {error:label+' ما ينفعش يكون بالسالب'};
+  return {value:v};
+}
+function saveItemEdit(){
+  const it=db.items.find(i=>String(i.id)===String(openItemLogId));
+  if(!it) return closeItemLog();
+  if(!requireAdmin()) return;
+  const name=document.getElementById('ieName').value.trim();
+  if(!name) return alert('اكتب اسم الصنف');
+  const price=editFieldValue('iePrice','سعر البيع'); if(price.error) return alert(price.error);
+  const cost=editFieldValue('ieCost','سعر الشراء'); if(cost.error) return alert(cost.error);
+  const min=editFieldValue('ieMin','حد التنبيه'); if(min.error) return alert(min.error);
+  it.name=name;
+  it.price=price.value;
+  it.cost=cost.value;
+  it.min=min.value;
+  save(); render();
+  setItemLogMode(false);
+  alert('تم حفظ التعديل');
 }
 function renderItemLog(){
   const it=db.items.find(i=>String(i.id)===String(openItemLogId));
@@ -874,7 +947,10 @@ function render(){
   stockCostTotal.textContent=fmt(totalCost)+' ج';
   const q=itemSearch.value.trim();
   const items=db.items.filter(i=>i.name.toLowerCase().includes(q.toLowerCase()));
-  itemList.innerHTML=items.length ? items.map(i=>`<div class="card item-card" onclick="openItemLog(${i.id})"><div class="row"><b>${i.name}</b><span class="${i.qty<=i.min?'low':'ok'}">${fmt(i.qty)} ${i.unit} متاح</span></div><div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="event.stopPropagation();addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="event.stopPropagation();subStock(${i.id})">− كمية</button><button class="btn red" onclick="event.stopPropagation();delItem(${i.id})">حذف</button></div><div class="item-log-hint">🕘 اضغط تشوف حركة الصنف: اتضاف امتى، اتباع امتى</div></div>`).join('') : '<div class="empty">مفيش أصناف</div>';
+  itemList.innerHTML=items.length ? items.map(i=>{
+    const low=Number(i.qty)<=Number(i.min||0);
+    return `<div class="card item-card" onclick="openItemLog(${i.id})"><div class="row"><b>${escapeHTML(i.name)}</b><span class="${low?'low':'ok'}">${fmt(i.qty)} ${escapeHTML(i.unit||'')} متاح</span></div>${low?'<div class="low-line">⚠️ تحت حد التنبيه</div>':''}<div class="stock-item-details"><div><span>سعر البيع للوحدة</span><strong>${fmt(i.price)} ج</strong></div><div><span>سعر الشراء للوحدة</span><strong>${fmt(i.cost)} ج</strong></div><div><span>قيمة الكمية بسعر الشراء</span><strong>${fmt(i.cost*i.qty)} ج</strong></div></div><div class="btns"><button class="btn green" onclick="event.stopPropagation();addStock(${i.id})">+ كمية</button><button class="btn orange" onclick="event.stopPropagation();subStock(${i.id})">− كمية</button><button class="btn red" onclick="event.stopPropagation();delItem(${i.id})">حذف</button></div><div class="item-log-hint">🕘 اضغط تشوف حركة الصنف وتعدّل بياناته</div></div>`;
+  }).join('') : '<div class="empty">مفيش أصناف</div>';
   sellCustomer.innerHTML=db.customers.map(c=>`<option value="${c.id}">${c.name} (عليه ${fmt(c.balance)})</option>`).join('');
   const cq=custSearch.value.trim();
   const custs=db.customers.filter(c=>c.name.includes(cq)||(c.phone||'').includes(cq));
@@ -902,7 +978,6 @@ function monthKey(d=new Date()){return dayKey(d).slice(0,7);}
 function activeSales(){return db.sales.filter(s=>!s.cancelled);}
 function getSaleCost(s){return (s.lines||[]).reduce((a,l)=>a+(Number(l.cost ?? db.items.find(i=>i.id===l.id)?.cost)||0)*(Number(l.qty)||0),0);}
 function currentExpenses(from,to){return db.expenses.filter(e=>{const d=(e.date||'').slice(0,10);return (!from||d>=from)&&(!to||d<=to);}).reduce((a,e)=>a+(Number(e.amount)||0),0);}
-function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderDashboard(){
  const today=dayKey(),month=monthKey(),sales=activeSales().filter(s=>(s.date||'').slice(0,10)===today);
  const total=sales.reduce((a,s)=>a+(Number(s.total)||0),0),gross=sales.reduce((a,s)=>a+(Number(s.total)||0)-getSaleCost(s),0);
