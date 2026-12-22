@@ -121,6 +121,21 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .kpi{background:var(--card2);border:1px solid var(--line2);border-radius:var(--r2);padding:12px 9px 13px;min-width:0;text-align:center}
 .kpi span{display:flex;align-items:center;justify-content:center;min-height:2.6em;color:var(--muted);font-size:12px;font-weight:600;line-height:1.3;text-align:center}
 .kpi b{display:block;font-size:clamp(22px,8vw,32px);margin-top:7px;font-weight:800;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.25}
+/* بلاطة «مبيعات اليوم»: بيتضغط عليها فتفتح قايمة مبيعات النهاردة */
+.kpi-link{cursor:pointer;position:relative;border-color:var(--g200);background:linear-gradient(180deg,var(--g100) 0%,var(--card2) 70%)}
+.kpi-link b{color:var(--g800)}
+.kpi-link:active{filter:brightness(.96)}
+.kpi-link:focus{outline:none}
+.kpi-link:focus-visible{outline:2px solid var(--g500);outline-offset:2px}
+.kpi-link::after{content:'‹';position:absolute;inset-inline-start:9px;top:6px;font-size:16px;line-height:1;font-weight:800;color:var(--g500)}
+
+/* ===== قايمة مبيعات اليوم ===== */
+.sale-card{cursor:pointer;padding:12px 14px;margin-bottom:9px}
+.sale-card:active{background:var(--card2)}
+.sale-card .row{align-items:baseline}
+.sale-name{font-size:16px;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.sale-total{font-size:17px;font-weight:800;color:var(--g800);white-space:nowrap;font-variant-numeric:tabular-nums}
+.sale-meta{font-size:12.5px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
 .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .section-title h3{margin:0}
 .pill{display:inline-block;padding:4px 10px;border-radius:var(--pill);background:var(--g100);color:var(--g800);font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -225,7 +240,7 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 <header>منصور</header>
 
 <div id="dashboard" class="page on"><div class="card"><div class="section-title"><h3>لوحة تحكم منصور</h3><span class="pill" id="dashDate"></span></div><div class="kpi-grid">
-<div class="kpi"><span>مبيعات اليوم</span><b id="dSales">0 ج</b></div><div class="kpi"><span>ربح اليوم التقديري</span><b id="dProfit">0 ج</b></div><div class="kpi"><span>ديون العملاء</span><b id="dCust">0 ج</b></div><div class="kpi"><span>مستحقات الموردين</span><b id="dSupp">0 ج</b></div><div class="kpi"><span>قيمة المخزون بالشراء</span><b id="dStock">0 ج</b></div><div class="kpi"><span>مصروفات الشهر</span><b id="dExpenses">0 ج</b></div></div></div>
+<div class="kpi kpi-link" role="button" tabindex="0" onclick="openTodaySales()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTodaySales()}"><span>مبيعات اليوم</span><b id="dSales">0 ج</b></div><div class="kpi"><span>ربح اليوم التقديري</span><b id="dProfit">0 ج</b></div><div class="kpi"><span>ديون العملاء</span><b id="dCust">0 ج</b></div><div class="kpi"><span>مستحقات الموردين</span><b id="dSupp">0 ج</b></div><div class="kpi"><span>قيمة المخزون بالشراء</span><b id="dStock">0 ج</b></div><div class="kpi"><span>مصروفات الشهر</span><b id="dExpenses">0 ج</b></div></div></div>
 <div class="card"><div class="section-title"><h3>تنبيهات المخزون</h3><span class="pill" id="dLowCount">0 صنف</span></div><div id="dashLow"></div></div><div class="card"><h3>آخر الفواتير</h3><div id="dashRecent"></div></div><div class="card"><h3>الأصناف الأكثر مبيعًا</h3><div id="dashTop"></div></div></div>
 <div id="sell" class="page">
   <div class="card">
@@ -356,6 +371,14 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 </div>
 
 <div id="history" class="page"><div class="card"><h3>سجل الفواتير</h3><input id="historySearch" placeholder="ابحث برقم الفاتورة أو اسم العميل" oninput="renderSalesHistory()"><div class="tabs"><button id="histAll" class="on" onclick="setHistoryFilter('all')">الكل</button><button id="histActive" onclick="setHistoryFilter('active')">سارية</button><button id="histCancelled" onclick="setHistoryFilter('cancelled')">ملغاة</button></div><div id="salesHistory"></div></div></div>
+<div id="today" class="page">
+  <div class="card">
+    <div class="section-title"><h3>مبيعات اليوم</h3><span class="pill" id="todayLabel"></span></div>
+    <div class="total" id="todaySum">0 ج</div>
+    <div class="muted" style="text-align:center" id="todayCount">0 فاتورة</div>
+  </div>
+  <div id="todayList"></div>
+</div>
 <div id="debts" class="page">
   <div class="card">
     <div class="section-title"><h3>مين عليه فلوس</h3><button class="btn small" style="background:var(--slate);color:#fff" onclick="closeDebts()">رجوع</button></div>
@@ -430,6 +453,22 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
       <button class="btn" onclick="saveItemEdit()">حفظ التعديل</button>
       <div class="btns"><button class="btn small" style="background:var(--slate);color:#fff" onclick="cancelItemEdit()">رجوع من غير حفظ</button></div>
     </div>
+  </div>
+</div>
+
+<div id="saleModal" class="modal" onclick="if(event.target===this)closeSaleInvoice()">
+  <div class="modal-box">
+    <div class="row"><h3 id="smTitle" style="margin:0;font-size:20px"></h3><button class="btn small red" onclick="closeSaleInvoice()">إغلاق</button></div>
+    <div class="line"><span>العميل</span><b id="smCust"></b></div>
+    <div class="line"><span>التاريخ</span><b id="smWhen"></b></div>
+    <div id="smDiscountRows" style="display:none">
+      <div class="line"><span>الإجمالي قبل الخصم</span><b id="smSubtotal"></b></div>
+      <div class="line"><span id="smDiscountLabel">الخصم</span><b id="smDiscount"></b></div>
+    </div>
+    <div id="smLines"></div>
+    <div class="total" id="smTotal">0 ج</div>
+    <button class="btn wa" id="smWa" onclick="waOpenSale()">📲 إرسال الفاتورة على واتساب</button>
+    <div class="btns"><button class="btn small" onclick="printOpenSale()">طباعة</button><button class="btn small" style="background:var(--slate);color:#fff" onclick="closeSaleInvoice()">رجوع للقايمة</button></div>
   </div>
 </div>
 
@@ -1234,6 +1273,97 @@ function closeDebts(){ show(debtsFrom, document.querySelector('nav button[data-p
 (function () {
   const prevRender = render;
   render = function () { prevRender(); try { renderDebts(); } catch (e) {} };
+})();
+
+/* ============ مبيعات اليوم: من بلاطة لوحة التحكم لقايمة مبيعات النهاردة ============ */
+let openSaleId = null;
+
+// نفس حساب بلاطة «مبيعات اليوم» بالظبط: فواتير النهاردة اللي مش ملغاة، الأحدث الأول
+function todaySalesList(){
+  const today = dayKey();
+  return activeSales()
+    .filter(s => (s.date || '').slice(0, 10) === today)
+    .sort((a, b) => (new Date(b.date) - new Date(a.date)) || (Number(b.id) - Number(a.id)));
+}
+function itemsLabel(n){
+  if (n === 1) return 'صنف واحد';
+  if (n === 2) return 'صنفين';
+  if (n >= 3 && n <= 10) return n + ' أصناف';
+  return n + ' صنف';
+}
+function invoicesLabel(n){
+  if (n === 1) return 'فاتورة واحدة';
+  if (n === 2) return 'فاتورتين';
+  if (n >= 3 && n <= 10) return n + ' فواتير';
+  return n + ' فاتورة';
+}
+function saleTime(iso){
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+}
+function saleCustomerName(s){
+  const cu = db.customers.find(c => c.id == s.customerId);
+  return cu ? cu.name : 'نقدي';
+}
+function renderTodaySales(){
+  const list = document.getElementById('todayList'); if (!list) return;
+  const sales = todaySalesList();
+  const total = sales.reduce((a, s) => a + (Number(s.total) || 0), 0);
+  const sumEl = document.getElementById('todaySum');
+  if (sumEl) sumEl.textContent = money(total);
+  const countEl = document.getElementById('todayCount');
+  if (countEl) countEl.textContent = invoicesLabel(sales.length);
+  const lbl = document.getElementById('todayLabel');
+  if (lbl) lbl.textContent = new Date().toLocaleDateString('ar-EG');
+  list.innerHTML = sales.length ? sales.map(s =>
+    '<div class="card sale-card" onclick="openSaleInvoice(' + s.id + ')">'
+      + '<div class="row"><b class="sale-name">' + escapeHTML(saleCustomerName(s)) + '</b><b class="sale-total">' + money(s.total) + '</b></div>'
+      + '<div class="sale-meta">' + saleTime(s.date) + ' · ' + itemsLabel((s.lines || []).length) + '</div>'
+    + '</div>').join('')
+    : '<div class="card"><div class="empty">مفيش مبيعات النهاردة</div></div>';
+}
+function openTodaySales(){
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  document.getElementById('today').classList.add('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  const nb = document.querySelector('nav button[data-page="dashboard"]');
+  if (nb) nb.classList.add('on');
+  renderTodaySales();
+  window.scrollTo(0, 0);
+}
+// فتح الفاتورة: نفس شكل كارت «تم البيع» اللي بيظهر بعد البيع (تفاصيل + واتساب + طباعة)
+function openSaleInvoice(id){
+  const s = db.sales.find(x => x.id == id); if (!s) return;
+  openSaleId = s.id;
+  const d = new Date(s.date);
+  document.getElementById('smTitle').textContent = 'فاتورة #' + s.id + (s.cancelled ? ' (ملغاة)' : '');
+  document.getElementById('smCust').textContent = saleCustomerName(s);
+  document.getElementById('smWhen').textContent = isNaN(d.getTime()) ? '' : d.toLocaleDateString('ar-EG') + ' - ' + saleTime(s.date);
+  const pct = Number(s.discount) || 0, discAmt = Number(s.discountAmount) || 0;
+  const discRows = document.getElementById('smDiscountRows');
+  if (discRows) discRows.style.display = pct > 0 ? 'block' : 'none';
+  if (pct > 0) {
+    document.getElementById('smSubtotal').textContent = money(round2((Number(s.total) || 0) + discAmt));
+    document.getElementById('smDiscountLabel').textContent = 'خصم ' + fmt(pct) + '%';
+    document.getElementById('smDiscount').textContent = '−' + money(discAmt);
+  }
+  document.getElementById('smLines').innerHTML = (s.lines || []).length
+    ? (s.lines || []).map(l => '<div class="line"><span>' + escapeHTML(l.name) + ' × ' + fmt(l.qty) + ' ' + escapeHTML(l.unit || '') + '</span><b>' + money((Number(l.price) || 0) * (Number(l.qty) || 0)) + '</b></div>').join('')
+    : '<div class="empty">الفاتورة فاضية</div>';
+  document.getElementById('smTotal').textContent = money(s.total);
+  const waBtn = document.getElementById('smWa');
+  if (waBtn) waBtn.style.display = s.cancelled ? 'none' : '';
+  document.getElementById('saleModal').classList.add('on');
+}
+function closeSaleInvoice(){ openSaleId = null; const m = document.getElementById('saleModal'); if (m) m.classList.remove('on'); }
+function waOpenSale(){ if (openSaleId !== null) sendSaleWhatsApp(openSaleId); }
+function printOpenSale(){ if (openSaleId !== null) printSale(openSaleId); }
+
+// القايمة بتتحدث مع أي تغيير في البيانات زي باقي الشاشات
+(function () {
+  const prevRender = render;
+  render = function () { prevRender(); try { renderTodaySales(); } catch (e) {} };
 })();
 
 </script>
