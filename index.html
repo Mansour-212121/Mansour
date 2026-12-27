@@ -182,6 +182,20 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .tabs{display:flex;gap:8px;margin-bottom:12px}
 .tabs button{flex:1;padding:13px 8px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);font-size:15px;font-weight:700;color:var(--muted);font-family:var(--font)}
 .tabs button.on{background:var(--g700);border-color:var(--g700);color:#fff}
+/* ===== التقارير: تنقّل بين الفترات وقايمة أيام الشهر ===== */
+.rp-nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.rp-title{flex:1;text-align:center;font-size:14.5px;font-weight:700;color:var(--ink2);line-height:1.35;min-width:0}
+.rp-arrow{width:40px;height:40px;flex:0 0 40px;border-radius:var(--pill);border:1px solid var(--line);background:var(--card);color:var(--g800);font-size:20px;font-weight:700;line-height:1;font-family:var(--font);display:flex;align-items:center;justify-content:center;padding:0}
+.rp-arrow svg{display:block}
+.rp-arrow:active{background:var(--card2)}
+.rp-arrow:disabled{opacity:.3}
+.rp-back{display:block;width:100%;margin:0 0 12px;padding:9px;border:1px dashed var(--g200);border-radius:var(--r2);background:var(--g100);color:var(--g800);font-size:13.5px;font-weight:700;font-family:var(--font)}
+.rp-days{display:flex;flex-direction:column;gap:8px}
+.day-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card);cursor:pointer}
+.day-row:active{background:var(--card2)}
+.day-row.today{border-color:var(--g500);background:var(--g100)}
+.day-main{min-width:0}
+.day-main b{font-size:15.5px;font-weight:700;overflow-wrap:anywhere}
 
 /* ===== العملاء والمديونيات ===== */
 .cname{cursor:pointer;color:var(--g700);text-decoration:underline;text-decoration-color:#bcdccb;text-underline-offset:4px;font-size:17px;font-weight:700}
@@ -347,12 +361,23 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <button id="rp_year" onclick="setPeriod('year')">السنة</button>
   </div>
   <div class="card">
-    <div class="muted" id="rpLabel"></div>
+    <div class="rp-nav">
+      <button class="rp-arrow" id="rpPrev" onclick="stepReport(-1)" aria-label="الفترة اللي فاتت"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="rp-title" id="rpLabel"></div>
+      <button class="rp-arrow" id="rpNext" onclick="stepReport(1)" aria-label="الفترة اللي بعدها"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <button class="rp-back" id="rpBack" style="display:none" onclick="resetReportToToday()">↩ رجوع للنهاردة</button>
     <div class="line"><span>إجمالي المبيعات</span><b id="rpSales">0</b></div>
     <div class="line"><span>تكلفة البضاعة</span><b id="rpCost">0</b></div>
     <div class="line"><span>عدد الفواتير</span><b id="rpCount">0</b></div><div class="line"><span>مصروفات الفترة</span><b id="rpExpenses">0</b></div><div class="line"><span>صافي الربح بعد المصروفات</span><b id="rpNetProfit">0</b></div>
     <div class="total" id="rpProfit">الربح: 0</div>
   </div>
+  <div class="card" id="rpDaysCard" style="display:none">
+    <div class="row"><h3 style="margin:0">أيام الشهر</h3><span class="pill" id="rpDaysCount"></span></div>
+    <p class="muted" id="rpDaysHint">اضغط على أي يوم تشوف مبيعاته وفواتيره.</p>
+    <div class="rp-days" id="rpDays"></div>
+  </div>
+  <div id="rpDaySales"></div>
   <div class="card">
     <h3>المركز المالي</h3>
     <div class="line"><span>قيمة المخزون بسعر الشراء</span><b id="rpStock">0</b></div>
@@ -1109,13 +1134,154 @@ function requireAdmin(){const pin=localStorage.getItem('mansour_admin_pin');if(!
 function downloadCSV(rows,name){const csv='\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'),a=document.createElement('a'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 function exportExpensesCSV(){downloadCSV([['التاريخ','البيان','التصنيف','المبلغ'],...db.expenses.map(e=>[e.date,e.title,e.category,e.amount])],'مصروفات-منصور.csv');}
 function exportFullCSV(){const rows=[['النوع','الاسم/البيان','التاريخ','المبلغ','ملاحظات']];db.sales.forEach(s=>rows.push(['فاتورة',s.id,s.date,s.total,s.cancelled?'ملغاة':'']));db.expenses.forEach(e=>rows.push(['مصروف',e.title,e.date,e.amount,e.category]));db.customers.forEach(c=>rows.push(['عميل',c.name,'',c.balance,'رصيد حالي']));db.suppliers.forEach(s=>rows.push(['مورد',s.name,'',s.balance,'رصيد حالي']));downloadCSV(rows,'ملخص-منصور.csv');}
+/* ============ التقارير: يوم / الشهر مقسوم أيام / سنة ============ */
+// الفترة اللي التقرير شغال عليها. كل الحسابات بتعتمد على dayKey() زي لوحة التحكم وقايمة مبيعات اليوم
+let reportDate = new Date();
+
+function reportDateFromKey(key){
+  const p = String(key || '').split('-').map(Number);
+  if (!p[0]) return new Date();
+  return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+}
+function reportKeyOf(d){ return dayKey(d); }
+function lastDayOfMonth(y, m){ return new Date(y, m, 0).getDate(); }   // m من 1 لـ 12
+function reportArDate(key, opts){
+  const d = reportDateFromKey(key);
+  if (isNaN(d.getTime())) return key;
+  return d.toLocaleDateString('ar-EG', opts || { day: 'numeric', month: 'long' });
+}
+function reportIsCurrent(){
+  const t = dayKey();
+  if (period === 'day') return dayKey(reportDate) === t;
+  if (period === 'month') return dayKey(reportDate).slice(0, 7) === t.slice(0, 7);
+  return dayKey(reportDate).slice(0, 4) === t.slice(0, 4);
+}
+function reportLimitKey(d){
+  return period === 'day' ? dayKey(d) : period === 'month' ? dayKey(d).slice(0, 7) : dayKey(d).slice(0, 4);
+}
+function stepReport(dir){
+  const d = new Date(reportDate);
+  if (period === 'day') d.setDate(d.getDate() + dir);
+  else if (period === 'month') { d.setDate(1); d.setMonth(d.getMonth() + dir); }
+  else { d.setDate(1); d.setMonth(0); d.setFullYear(d.getFullYear() + dir); }
+  if (dir > 0 && reportLimitKey(d) > reportLimitKey(new Date())) return;   // مفيش فترات جاية
+  reportDate = d;
+  render();
+}
+function openReportDay(key){
+  reportDate = reportDateFromKey(key);
+  period = 'day';
+  ['day', 'month', 'year'].forEach(k => { const b = document.getElementById('rp_' + k); if (b) b.classList.toggle('on', k === 'day'); });
+  render();
+  window.scrollTo(0, 0);
+}
+function resetReportToToday(){ reportDate = new Date(); render(); window.scrollTo(0, 0); }
+
+// نفس شكل كارت الفاتورة في قايمة مبيعات اليوم، عشان اليوم يتقرا بنفس الطريقة في المكانين
+function reportSaleCard(s){
+  const cu = db.customers.find(c => c.id == s.customerId);
+  const name = cu ? cu.name : 'نقدي';
+  const t = new Date(s.date);
+  const time = isNaN(t.getTime()) ? '' : t.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  const n = (s.lines || []).length;
+  const items = n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : n <= 10 ? n + ' أصناف' : n + ' صنف';
+  return '<div class="card sale-card" onclick="openSaleInvoice(' + s.id + ')">'
+    + '<div class="row"><b class="sale-name">' + escapeHTML(name) + '</b><b class="sale-total">' + money(s.total) + '</b></div>'
+    + '<div class="sale-meta">' + time + ' · ' + items + '</div>'
+    + '</div>';
+}
+function reportDaysLabel(n){
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومين';
+  if (n >= 3 && n <= 10) return n + ' أيام';
+  return n + ' يوم';
+}
+function reportInvoicesLabel(n){
+  if (n === 0) return 'مفيش فواتير';
+  if (n === 1) return 'فاتورة واحدة';
+  if (n === 2) return 'فاتورتين';
+  if (n >= 3 && n <= 10) return n + ' فواتير';
+  return n + ' فاتورة';
+}
+
+function renderReportBreakdown(){
+  const card = document.getElementById('rpDaysCard'), daysEl = document.getElementById('rpDays'), dayList = document.getElementById('rpDaySales');
+  if (!daysEl || !dayList || !card) return;
+  if (period === 'month') {
+    const mk = dayKey(reportDate).slice(0, 7);
+    const map = {};
+    activeSales().forEach(s => {
+      const k = (s.date || '').slice(0, 10);
+      if (k.slice(0, 7) !== mk) return;
+      if (!map[k]) map[k] = { n: 0, total: 0 };
+      map[k].n++;
+      map[k].total += Number(s.total) || 0;
+    });
+    const keys = Object.keys(map).sort().reverse();
+    card.style.display = '';
+    const pill = document.getElementById('rpDaysCount');
+    if (pill) { pill.style.display = keys.length ? '' : 'none'; pill.textContent = keys.length ? reportDaysLabel(keys.length) : ''; }
+    const hint = document.getElementById('rpDaysHint');
+    if (hint) hint.style.display = keys.length ? '' : 'none';
+    const today = dayKey();
+    daysEl.innerHTML = keys.length ? keys.map(k => {
+      const d = map[k];
+      return '<div class="day-row' + (k === today ? ' today' : '') + '" onclick="openReportDay(\'' + k + '\')">'
+        + '<div class="day-main"><b>' + escapeHTML(reportArDate(k, { weekday: 'long', day: 'numeric', month: 'long' })) + (k === today ? ' · النهاردة' : '') + '</b>'
+        + '<div class="sale-meta">' + reportInvoicesLabel(d.n) + '</div></div>'
+        + '<b class="sale-total">' + money(d.total) + '</b></div>';
+    }).join('') : '<div class="empty">مفيش مبيعات في الشهر ده</div>';
+    dayList.innerHTML = '';
+  } else if (period === 'day') {
+    const key = dayKey(reportDate);
+    const list = activeSales()
+      .filter(s => (s.date || '').slice(0, 10) === key)
+      .sort((a, b) => (new Date(b.date) - new Date(a.date)) || (Number(b.id) - Number(a.id)));
+    card.style.display = 'none';
+    dayList.innerHTML = list.length ? list.map(reportSaleCard).join('')
+      : '<div class="card"><div class="empty">مفيش فواتير في اليوم ده</div></div>';
+  } else {
+    card.style.display = 'none';
+    dayList.innerHTML = '';
+  }
+}
+
 function renderReport(){
- const now=dayKey(),len=period==='day'?10:period==='month'?7:4,key=now.slice(0,len),sales=activeSales().filter(s=>(s.date||'').slice(0,len)===key);
- let total=0,cost=0,qtyMap={};sales.forEach(s=>{total+=Number(s.total)||0;cost+=getSaleCost(s);(s.lines||[]).forEach(l=>qtyMap[l.name]=(qtyMap[l.name]||0)+(Number(l.qty)||0));});
- const from=period==='day'?key:period==='month'?key+'-01':key+'-01-01',to=period==='year'?now:key;
- const expenses=currentExpenses(from,to);rpLabel.textContent='تقرير '+({day:'اليوم',month:'الشهر',year:'السنة'}[period])+': '+key;rpSales.textContent=fmt(total);rpCost.textContent=fmt(cost);rpCount.textContent=sales.length;rpProfit.textContent='مجمل الربح: '+fmt(total-cost);rpExpenses.textContent=fmt(expenses);rpNetProfit.textContent=fmt(total-cost-expenses);
- rpStock.textContent=fmt(db.items.reduce((a,i)=>a+(Number(i.cost)||0)*(Number(i.qty)||0),0));rpCustDebt.textContent=fmt(db.customers.reduce((a,c)=>a+(Number(c.balance)>0?Number(c.balance):0),0));rpSuppDebt.textContent=fmt(db.suppliers.reduce((a,s)=>a+(Number(s.balance)>0?Number(s.balance):0),0));
- const top=Object.entries(qtyMap).sort((a,b)=>b[1]-a[1]).slice(0,5);rpTop.innerHTML=top.length?top.map(t=>'<div class="line"><span>'+escapeHTML(t[0])+'</span><b>'+fmt(t[1])+'</b></div>').join(''):'<div class="empty">مفيش مبيعات في الفترة دي</div>';
+  let key, from, to, label;
+  if (period === 'day') {
+    key = dayKey(reportDate); from = key; to = key;
+    label = 'تقرير يوم ' + reportArDate(key, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  } else if (period === 'month') {
+    key = dayKey(reportDate).slice(0, 7);
+    from = key + '-01';
+    to = key + '-' + String(lastDayOfMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)))).padStart(2, '0');
+    label = 'تقرير شهر ' + reportArDate(key + '-01', { month: 'long', year: 'numeric' });
+  } else {
+    key = dayKey(reportDate).slice(0, 4);
+    from = key + '-01-01'; to = key + '-12-31';
+    label = 'تقرير سنة ' + reportArDate(key + '-01-01', { year: 'numeric' });
+  }
+  const sales = activeSales().filter(s => (s.date || '').slice(0, key.length) === key);
+  let total = 0, cost = 0, qtyMap = {};
+  sales.forEach(s => { total += Number(s.total) || 0; cost += getSaleCost(s); (s.lines || []).forEach(l => qtyMap[l.name] = (qtyMap[l.name] || 0) + (Number(l.qty) || 0)); });
+  const expenses = currentExpenses(from, to);
+  rpLabel.textContent = label;
+  rpSales.textContent = fmt(total);
+  rpCost.textContent = fmt(cost);
+  rpCount.textContent = sales.length;
+  rpProfit.textContent = 'مجمل الربح: ' + fmt(total - cost);
+  rpExpenses.textContent = fmt(expenses);
+  rpNetProfit.textContent = fmt(total - cost - expenses);
+  rpStock.textContent = fmt(db.items.reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0));
+  rpCustDebt.textContent = fmt(db.customers.reduce((a, c) => a + (Number(c.balance) > 0 ? Number(c.balance) : 0), 0));
+  rpSuppDebt.textContent = fmt(db.suppliers.reduce((a, s) => a + (Number(s.balance) > 0 ? Number(s.balance) : 0), 0));
+  const top = Object.entries(qtyMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  rpTop.innerHTML = top.length ? top.map(t => '<div class="line"><span>' + escapeHTML(t[0]) + '</span><b>' + fmt(t[1]) + '</b></div>').join('') : '<div class="empty">مفيش مبيعات في الفترة دي</div>';
+  const prev = document.getElementById('rpPrev'), next = document.getElementById('rpNext'), back = document.getElementById('rpBack');
+  if (prev) prev.disabled = false;
+  if (next) next.disabled = reportIsCurrent();
+  if (back) back.style.display = reportIsCurrent() ? 'none' : '';
+  renderReportBreakdown();
 }
 const originalRender=render;
 render=function(){originalRender();renderDashboard();renderExpenses();renderSalesHistory();};
