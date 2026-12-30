@@ -106,6 +106,8 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
 .muted{color:var(--muted);font-size:13.5px}
 .mini{font-size:12px;color:var(--muted)}
 .total{font-size:27px;text-align:center;margin:12px 0;font-weight:800;color:var(--g800);font-variant-numeric:tabular-nums}
+/* بداية السنة: سطر صغير هادي تحت الأرقام، مش رقم بيتعدل من البرنامج */
+.open-balance{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line2);font-variant-numeric:tabular-nums;letter-spacing:.2px}
 .empty{text-align:center;color:var(--muted2);padding:22px 8px;font-size:14px}
 .xbtn{background:var(--red-bg);color:var(--red);border:0;border-radius:8px;padding:4px 10px;margin-right:6px;font-family:var(--font);font-size:13px}
 .action-link{background:none;border:0;padding:0;margin:0 0 10px;color:var(--g700);font-size:13.5px;font-weight:700;text-decoration:underline;text-decoration-color:#b9d8c7;text-underline-offset:3px;cursor:pointer;font-family:var(--font)}
@@ -371,6 +373,7 @@ input:focus,select:focus{outline:none;border-color:var(--g600);box-shadow:0 0 0 
     <div class="line"><span>تكلفة البضاعة</span><b id="rpCost">0</b></div>
     <div class="line"><span>عدد الفواتير</span><b id="rpCount">0</b></div><div class="line"><span>مصروفات الفترة</span><b id="rpExpenses">0</b></div><div class="line"><span>صافي الربح بعد المصروفات</span><b id="rpNetProfit">0</b></div>
     <div class="total" id="rpProfit">الربح: 0</div>
+    <div class="open-balance" id="rpOpenBalance"></div>
   </div>
   <div class="card" id="rpDaysCard" style="display:none">
     <div class="row"><h3 style="margin:0">أيام الشهر</h3><span class="pill" id="rpDaysCount"></span></div>
@@ -1246,6 +1249,15 @@ function renderReportBreakdown(){
   }
 }
 
+/* بداية السنة: رقم ثابت مكتوب هنا في البرنامج. مش بيتخزن مع بيانات المحل ومش بيتعدل من التطبيق،
+   وأي تغيير فيه بيبقى بتعديل في الكود بس. */
+const YEAR_OPEN_BALANCE = { date: '2027-01-01', amount: 430000 };
+function arDigits(v){ return String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
+function yearOpenBalanceText(){
+  const p = YEAR_OPEN_BALANCE.date.split('-').map(Number);
+  const amount = arDigits(String(Math.round(YEAR_OPEN_BALANCE.amount)||0).replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
+  return 'بداية السنة ' + arDigits(p[2] + '/' + p[1] + '/' + p[0]) + ' — ' + amount + ' ج';
+}
 function renderReport(){
   let key, from, to, label;
   if (period === 'day') {
@@ -1272,6 +1284,8 @@ function renderReport(){
   rpProfit.textContent = 'مجمل الربح: ' + fmt(total - cost);
   rpExpenses.textContent = fmt(expenses);
   rpNetProfit.textContent = fmt(total - cost - expenses);
+  const openBal = document.getElementById('rpOpenBalance');
+  if (openBal) openBal.textContent = yearOpenBalanceText();
   rpStock.textContent = fmt(db.items.reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0));
   rpCustDebt.textContent = fmt(db.customers.reduce((a, c) => a + (Number(c.balance) > 0 ? Number(c.balance) : 0), 0));
   rpSuppDebt.textContent = fmt(db.suppliers.reduce((a, s) => a + (Number(s.balance) > 0 ? Number(s.balance) : 0), 0));
