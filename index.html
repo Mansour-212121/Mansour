@@ -1255,7 +1255,8 @@ const YEAR_OPEN_BALANCE = { date: '2027-01-01', amount: 430000 };
 function arDigits(v){ return String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
 function yearOpenBalanceText(){
   const p = YEAR_OPEN_BALANCE.date.split('-').map(Number);
-  const amount = arDigits(String(Math.round(YEAR_OPEN_BALANCE.amount)||0).replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
+  // المبلغ بأرقام إنجليزي زي باقي أرقام البرنامج، والتاريخ عربي زي باقي التواريخ
+  const amount = String(Math.round(YEAR_OPEN_BALANCE.amount) || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return 'بداية السنة ' + arDigits(p[2] + '/' + p[1] + '/' + p[0]) + ' — ' + amount + ' ج';
 }
 function renderReport(){
