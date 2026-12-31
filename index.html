@@ -1251,7 +1251,7 @@ function renderReportBreakdown(){
 
 /* بداية السنة: رقم ثابت مكتوب هنا في البرنامج. مش بيتخزن مع بيانات المحل ومش بيتعدل من التطبيق،
    وأي تغيير فيه بيبقى بتعديل في الكود بس. */
-const YEAR_OPEN_BALANCE = { date: '2027-01-01', amount: 430000 };
+const YEAR_OPEN_BALANCE = { date: '2027-01-01', amount: 420000 };
 function arDigits(v){ return String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[+d]); }
 function yearOpenBalanceText(){
   const p = YEAR_OPEN_BALANCE.date.split('-').map(Number);
